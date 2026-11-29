@@ -87,6 +87,118 @@ body {
     font-size: 0.78rem;
 }
 
+.vaotrip-user-menu {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.vaotrip-user-name {
+    padding: 6px 0;
+    white-space: nowrap;
+}
+
+.vaotrip-user-menu .dropdown {
+    position: relative;
+}
+
+.vaotrip-menu-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    padding: 7px 10px;
+    color: #212832;
+    background-color: #ffffff;
+    border: 1px solid #d9dce1;
+    border-radius: 24px;
+    transition: box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.vaotrip-menu-toggle:hover,
+.vaotrip-menu-toggle:focus-visible {
+    border-color: #aeb3bb;
+    box-shadow: 0 2px 7px rgba(0, 0, 0, 0.12);
+}
+
+.vaotrip-menu-toggle svg {
+    width: 19px;
+    height: 19px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.vaotrip-menu-toggle .vaotrip-menu-avatar {
+    width: 25px;
+    height: 25px;
+    color: #5e6282;
+}
+
+.vaotrip-dropdown-menu {
+    position: absolute !important;
+    top: 100% !important;
+    right: 0 !important;
+    left: auto !important;
+    min-width: 215px;
+    margin-top: 10px !important;
+    padding: 8px;
+    border: 1px solid #eceef1;
+    border-radius: 13px;
+    box-shadow: 0 8px 24px rgba(33, 40, 50, 0.14);
+}
+
+.vaotrip-dropdown-menu .dropdown-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 11px;
+    color: #212832;
+    border-radius: 8px;
+    font-family: "Plus Jakarta Sans", sans-serif;
+    font-size: 0.8rem;
+}
+
+.vaotrip-dropdown-menu .dropdown-item:hover,
+.vaotrip-dropdown-menu .dropdown-item:focus {
+    color: #181e4b;
+    background-color: #f7f7f7;
+}
+
+.vaotrip-dropdown-menu .dropdown-item svg {
+    width: 18px;
+    height: 18px;
+    flex: 0 0 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.vaotrip-dropdown-menu .dropdown-divider {
+    margin: 5px 0;
+}
+
+.vaotrip-dropdown-menu form {
+    margin: 0;
+}
+
+@media (max-width: 767.98px) {
+    .vaotrip-user-nav {
+        gap: 9px;
+    }
+
+    .vaotrip-user-menu {
+        gap: 7px;
+    }
+
+    .vaotrip-dropdown-menu {
+        min-width: 205px;
+    }
+}
+
 
 /* Registrarse */
 
