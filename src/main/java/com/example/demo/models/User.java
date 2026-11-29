@@ -2,6 +2,9 @@ package com.example.demo.models;
 
 import jakarta.persistence.*;
 import jakarta.validation.constraints.*;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "users")
@@ -45,6 +48,12 @@ public class User {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private Role role;
+    
+    @OneToMany(mappedBy = "user")
+    private List<Message> messages = new ArrayList<>();
+    
+    @NotNull(message = "Creation date is mandatory")
+    private LocalDate creationDate;
    
     public User() {
     }
@@ -105,5 +114,26 @@ public class User {
         this.role = role;
     }
 
+    public List<Message> getMessages() {
+        return messages;
+    }
+
+    public void setMessages(List<Message> messages) {
+        this.messages = messages;
+    }
+
+    public LocalDate getCreationDate() {
+        return creationDate;
+    }
+
+    public void setCreationDate(LocalDate creationDate) {
+        this.creationDate = creationDate;
+    }
+
+    @Override
+    public String toString() {
+        return "User{" + "id=" + id + ", firstname=" + firstname + ", lastname=" + lastname + ", email=" + email + ", password=" + password + ", isActive=" + isActive + ", role=" + role + ", messages=" + messages + ", creationDate=" + creationDate + '}';
+    }
+    
 
 }

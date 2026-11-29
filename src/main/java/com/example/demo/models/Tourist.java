@@ -5,8 +5,11 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "tourists")
@@ -23,7 +26,11 @@ public class Tourist {
     private String country;
     private String passport;
     private String phone;
-
+    
+    @OneToMany(mappedBy = "tourist")
+    private List<Booking> bookings = new ArrayList<>();
+    
+    
     
     public Tourist() {
     }
@@ -68,6 +75,17 @@ public class Tourist {
         this.phone = phone;
     }
 
-        
+    public List<Booking> getBookings() {
+        return bookings;
+    }
+
+    public void setBookings(List<Booking> bookings) {
+        this.bookings = bookings;
+    }
+
+    @Override
+    public String toString() {
+        return "Tourist{" + "id=" + id + ", user=" + user + ", country=" + country + ", passport=" + passport + ", phone=" + phone + ", bookings=" + bookings + '}';
+    }        
 
 }

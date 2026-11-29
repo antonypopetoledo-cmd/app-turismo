@@ -9,6 +9,7 @@ import com.example.demo.repositories.SupplierRepository;
 import com.example.demo.repositories.TouristRepository;
 import com.example.demo.repositories.UserRepository;
 import jakarta.transaction.Transactional;
+import java.time.LocalDate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -53,6 +54,7 @@ public class UserService {
         user.setPassword(passwordEncoder.encode(dto.getPassword()));
         user.setRole(User.Role.TURISTA);
         user.setIsActive(true);
+        user.setCreationDate(LocalDate.now());
 
         this.userRepo.save(user);
 
@@ -85,6 +87,7 @@ public class UserService {
         user.setPassword(passwordEncoder.encode(dto.getPassword()));
         user.setRole(User.Role.PROVEEDOR);
         user.setIsActive(true);
+        user.setCreationDate(LocalDate.now());
 
         this.userRepo.save(user);
 
@@ -103,5 +106,11 @@ public class UserService {
 
         return "Registration successful";
     }
+    /*
+    
+    public Supplier getByUser(User user) {
+        return this.supplierRepo.findByUser(user).orElse(null);
+    }
+*/
 
 }

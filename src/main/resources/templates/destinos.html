@@ -92,7 +92,7 @@
 
                     <!-- Usuario -->
                     <ul class="navbar-nav flex-row vaotrip-user-nav">
-                        
+
                         <!-- Usuario autenticado -->                                                                     
                         <li class="nav-item" sec:authorize="isAuthenticated()">
                             <span class="nav-link" th:text="${userName}"></span>
@@ -102,7 +102,7 @@
                                 <button type="submit" class="nav-link">Logout</button>
                             </form>
                         </li>
-                        
+
                         <!-- Usuario anónimo -->
                         <li class="nav-item" sec:authorize="isAnonymous()">
                             <a class="nav-link" th:href="@{/login}">Login</a>               
@@ -139,7 +139,7 @@
                     <!-- Encabezado -->
 
                     <div class="catalog-heading">                        
-                        
+
                         <p class="catalog-subtitle">
                             DESCUBRE EL PERÚ
                         </p>
@@ -158,41 +158,52 @@
 
                     <!-- ========================================
                          TOURS
-                         ======================================== -->
-
+                         ======================================== -->                                                           
                     <div class="row g-4">
 
+                        <div th:if="${tours.empty}"
+                             class="text-center mt-4">
 
-                        <!-- CENTRO DE LIMA -->
+                            <p>No hay tours disponibles actualmente.</p>
 
-                        <div class="col-3">
+                        </div>
+
+                        <div class="col-3"
+                             th:each="tour : ${tours.content}">
 
                             <article class="tour-card">
 
-                                <img src="/img/lima.jpg"
-                                     th:src="@{/img/lima.jpg}"
-                                     alt="Centro de Lima"
+                                <!-- Imagen provisional -->
+                                <img src="/img/tour-default.jpg"
+                                     th:src="@{/img/tour-default.jpg}"
+                                     alt="Tour turístico"
                                      class="tour-card-img">
 
                                 <div class="tour-card-body">
 
-                                    <p class="tour-origin">
+                                    <p class="tour-origin"
+                                       th:text="'Desde ' + ${tour.locationName}">
                                         Desde Lima
                                     </p>
 
-                                    <h2 class="tour-name">
-                                        Tour por el Centro Histórico de Lima
+                                    <h2 class="tour-name"
+                                        th:text="${tour.title}">
+                                        Nombre del tour
                                     </h2>
 
-                                    <p class="tour-duration">
-                                        5 horas
+                                    <p class="tour-duration"
+                                       th:text="${tour.durationHours} + ' horas'">
                                     </p>
 
-                                    <div class="tour-footer">                                
-                                        <button type="button" class="btn btn-warning tour-buy-button">
-                                        Comprar
+                                    <div class="tour-footer">
+
+                                        <button type="button"
+                                                class="btn btn-warning tour-buy-button">
+                                            Comprar
                                         </button>
-                                        <span class="tour-price">
+
+                                        <span class="tour-price"
+                                              th:text="${tour.price}">
                                             $45
                                         </span>
 
@@ -204,279 +215,32 @@
 
                         </div>
 
-
-                        <!-- GAMARRA -->
-
-                        <div class="col-3">
-
-                            <article class="tour-card">
-
-                                <img src="/img/gamarra.jpg"
-                                     th:src="@{/img/gamarra.jpg}"
-                                     alt="Gamarra"
-                                     class="tour-card-img">
-
-                                <div class="tour-card-body">
-
-                                    <p class="tour-origin">
-                                        Desde Lima
-                                    </p>
-
-                                    <h2 class="tour-name">
-                                        Un día de shopping por Gamarra
-                                    </h2>
-
-                                    <p class="tour-duration">
-                                        3 horas
-                                    </p>
-
-                                    <div class="tour-footer">
-                                        <button type="button" class="btn btn-warning tour-buy-button">
-                                        Comprar
-                                        </button>
-                                        <span class="tour-price">$35</span>
-                                    </div>
-                                </div>
-                            </article>
-
-                        </div>
-
-
-                        <!-- LIMA EN MOTO -->
-
-                        <div class="col-3">
-
-                            <article class="tour-card">
-
-                                <img src="/img/lima-moto.jpg"
-                                     th:src="@{/img/lima-moto.jpg}"
-                                     alt="Lima en moto"
-                                     class="tour-card-img">
-
-                                <div class="tour-card-body">
-
-                                    <p class="tour-origin">
-                                        Desde Lima
-                                    </p>
-
-                                    <h2 class="tour-name">
-                                        Explora Lima en moto y vive una nueva aventura
-                                    </h2>
-
-                                    <p class="tour-duration">
-                                        3 horas
-                                    </p>
-
-                                    <div class="tour-footer">
-                                        <button type="button" class="btn btn-warning tour-buy-button">
-                                        Comprar
-                                        </button>
-                                        <span class="tour-price">$40</span>
-                                    </div>
-                                </div>
-
-                            </article>
-
-                        </div>
-
-
-                        <!-- PARACAS -->
-
-                        <div class="col-3">
-
-                            <article class="tour-card">
-
-                                <img src="/img/paracas.jpg"
-                                     th:src="@{/img/paracas.jpg}"
-                                     alt="Paracas"
-                                     class="tour-card-img">
-
-                                <div class="tour-card-body">
-
-                                    <p class="tour-origin">
-                                        Desde Paracas
-                                    </p>
-
-                                    <h2 class="tour-name">
-                                        Conoce las islas ballestas y Paracas
-                                    </h2>
-
-                                    <p class="tour-duration">
-                                        5 horas
-                                    </p>
-
-                                    <div class="tour-footer">
-                                        <button type="button" class="btn btn-warning tour-buy-button">
-                                        Comprar
-                                        </button>
-                                        <span class="tour-price">$70</span>
-                                    </div>
-
-                                </div>
-
-                            </article>
-
-                        </div>
-
-
-                        <!-- NAZCA -->
-
-                        <div class="col-3">
-
-                            <article class="tour-card">
-
-                                <img src="/img/nazca.jpg"
-                                     th:src="@{/img/nazca.jpg}"
-                                     alt="Nazca"
-                                     class="tour-card-img">
-
-                                <div class="tour-card-body">
-
-                                    <p class="tour-origin">
-                                        Desde Nazca
-                                    </p>
-
-                                    <h2 class="tour-name">
-                                        Descubre las misteriosas Líneas de Nazca
-                                    </h2>
-
-                                    <p class="tour-duration">
-                                        3 horas
-                                    </p>
-
-                                    <div class="tour-footer">
-                                        <button type="button" class="btn btn-warning tour-buy-button">
-                                        Comprar
-                                        </button>
-                                        <span class="tour-price">$95</span>
-                                    </div>
-
-                                </div>
-
-                            </article>
-
-                        </div>
-
-
-                        <!-- ICA -->
-
-                        <div class="col-3">
-
-                            <article class="tour-card">
-
-                                <img src="/img/ica.jpg"
-                                     th:src="@{/img/ica.jpg}"
-                                     alt="Ica"
-                                     class="tour-card-img">
-
-                                <div class="tour-card-body">
-
-                                    <p class="tour-origin">
-                                        Desde Ica
-                                    </p>
-
-                                    <h2 class="tour-name">
-                                        Aventura en Ica y el oasis de Huacachina
-                                    </h2>
-
-                                    <p class="tour-duration">
-                                        7 horas
-                                    </p>
-
-                                    <div class="tour-footer">
-                                        <button type="button" class="btn btn-warning tour-buy-button">
-                                        Comprar
-                                        </button>
-                                        <span class="tour-price">$60</span>
-                                    </div>
-
-                                </div>
-
-                            </article>
-
-                        </div>
-
-
-                        <!-- CUSCO -->
-
-                        <div class="col-3">
-
-                            <article class="tour-card">
-
-                                <img src="/img/cusco.jpg"
-                                     th:src="@{/img/cusco.jpg}"
-                                     alt="Cusco"
-                                     class="tour-card-img">
-
-                                <div class="tour-card-body">
-
-                                    <p class="tour-origin">
-                                        Desde Cusco
-                                    </p>
-
-                                    <h2 class="tour-name">
-                                        City tour de Cusco
-                                    </h2>
-
-                                    <p class="tour-duration">
-                                        5 horas
-                                    </p>
-
-                                    <div class="tour-footer">
-                                        <button type="button" class="btn btn-warning tour-buy-button">
-                                        Comprar
-                                        </button>
-                                        <span class="tour-price">$40</span>
-                                    </div>
-
-                                </div>
-
-                            </article>
-
-                        </div>
-
-
-                        <!-- TREKKING MATUCANA -->
-
-                        <div class="col-3">
-
-                            <article class="tour-card">
-
-                                <img th:src="@{/img/trekking.jpg}"
-                                     src="/img/trekking.jpg"
-                                     alt="Trekking"
-                                     class="tour-card-img">
-
-                                <div class="tour-card-body">
-
-                                    <p class="tour-origin">
-                                        Desde Lima
-                                    </p>
-
-                                    <h2 class="tour-name">
-                                        Trekking en Matucana y aventura en la naturaleza
-                                    </h2>
-
-                                    <p class="tour-duration">
-                                        8 horas
-                                    </p>
-
-                                    <div class="tour-footer">
-                                        <button type="button" class="btn btn-warning tour-buy-button">
-                                        Comprar
-                                        </button>
-                                        <span class="tour-price">$50</span>
-                                    </div>
-
-                                </div>
-
-                            </article>
-
-                        </div>
-
+                    </div>
+                    <!--Botones de paginación -->
+
+                    <div class="d-flex justify-content-center mt-4"
+                         th:if="${tours.totalPages > 1}">
+
+                        <a class="btn btn-outline-secondary me-2"
+                           th:if="${tours.hasPrevious()}"
+                           th:href="@{/destinos(page=${tours.number - 1})}">
+                            Anterior
+                        </a>
+
+                        <span class="align-self-center">
+                            Página
+                            <span th:text="${tours.number + 1}"></span>
+                            de
+                            <span th:text="${tours.totalPages}"></span>
+                        </span>
+
+                        <a class="btn btn-outline-secondary ms-2"
+                           th:if="${tours.hasNext()}"
+                           th:href="@{/destinos(page=${tours.number + 1})}">
+                            Siguiente
+                        </a>
 
                     </div>
-
                 </div>
 
             </section>
