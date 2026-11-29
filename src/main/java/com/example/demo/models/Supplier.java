@@ -1,18 +1,11 @@
 package com.example.demo.models;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.OneToOne;
-import jakarta.persistence.Table;
+import jakarta.persistence.*;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "suppliers")
@@ -62,6 +55,10 @@ public class Supplier {
     private String businessUrl;
 
    
+    @OneToMany(mappedBy = "supplier")
+    private List<Tour> tours = new ArrayList<>();
+
+    
 
     public Supplier() {
     }
@@ -145,6 +142,21 @@ public class Supplier {
     public void setBusinessUrl(String businessUrl) {
         this.businessUrl = businessUrl;
     }
+
+    public List<Tour> getTours() {
+        return tours;
+    }
+
+    public void setTours(List<Tour> tours) {
+        this.tours = tours;
+    }
+
+    @Override
+    public String toString() {
+        return "Supplier{" + "id=" + id + ", user=" + user + ", type=" + type + ", brand=" + brand + ", guideIdentifier=" + guideIdentifier + ", documentNumber=" + documentNumber + ", ruc=" + ruc + ", country=" + country + ", phone=" + phone + ", businessUrl=" + businessUrl + ", tours=" + tours + '}';
+    }
+
+    
 
          
 
