@@ -27,22 +27,32 @@ public class TourCardDTO {
     private String portraitImageUrl;
     */
 
-    public TourCardDTO(String locationName, String title, BigDecimal price, Integer durationHours /*, String portraitImageUrl*/) {
+    private Long id;
+
+    public TourCardDTO(Long id, String locationName, String title, BigDecimal price, Integer durationHours) {
+        this.id = id;
         this.locationName = locationName;
         this.title = title;
         this.price = price;
         this.durationHours = durationHours;
-        //this.portraitImageUrl = portraitImageUrl;
-    }    
-    
+    }
+
     public static TourCardDTO fromEntity(Tour tour) {
         return new TourCardDTO(
+                tour.getId(),
                 tour.getLocation().getName(),
                 tour.getTitle(),
                 tour.getTotalPrice(),
                 tour.getDurationHours()
-                //tour.getPortraitImageUrl()
         );
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
     }
 
     public String getLocationName() {
