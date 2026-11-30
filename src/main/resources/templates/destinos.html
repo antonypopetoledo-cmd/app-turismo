@@ -2,231 +2,228 @@
 
 <html lang="es" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 
-<head>
+    <head>
 
-    <meta charset="UTF-8">
+        <meta charset="UTF-8">
 
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Destinos - VaoTrip</title>
+        <title>Destinos - VaoTrip</title>
 
-    <!-- Bootstrap 5.3.8 -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet"
-        integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
+        <!-- Bootstrap 5.3.8 -->
+        <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet"
+              integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
 
-    <!-- Google Fonts -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
+        <!-- Google Fonts -->
+        <link rel="preconnect" href="https://fonts.googleapis.com">
 
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 
-    <link
-        href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Volkhov:wght@700&display=swap"
-        rel="stylesheet">
+        <link
+            href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Volkhov:wght@700&display=swap"
+            rel="stylesheet">
 
-    <!-- CSS -->
-    <link rel="stylesheet" th:href="@{/css/index.css}" href="/css/index.css">
+        <!-- CSS -->
+        <link rel="stylesheet" th:href="@{/css/index.css}" href="/css/index.css">
 
-    <link rel="stylesheet" th:href="@{/css/destinos.css}" href="/css/destinos.css">
+        <link rel="stylesheet" th:href="@{/css/destinos.css}" href="/css/destinos.css">
 
-</head>
-
-
-<body>
+    </head>
 
 
-    <!-- ========================================
-             NAVBAR
-             ======================================== -->
-
-    <header>
-
-        <nav class="navbar vaotrip-navbar">
-
-            <div class="container">
-
-                <!-- Logo -->
-                <a class="navbar-brand vaotrip-logo" th:href="@{/}">
-                    VaoTrip
-                </a>
+    <body>
 
 
-                <!-- Navegación principal -->
-                <ul class="navbar-nav flex-row vaotrip-main-nav">
+        <!-- ========================================
+                 NAVBAR
+                 ======================================== -->
 
-                    <li class="nav-item">
-                        <a class="nav-link" href="/destinos">
-                            Destinos
-                        </a>
-                    </li>
+        <header>
 
-                    <li class="nav-item">
-                        <a class="nav-link" href="#">
-                            Habitaciones
-                        </a>
-                    </li>
+            <nav class="navbar vaotrip-navbar">
 
-                    <li class="nav-item">
-                        <a class="nav-link" href="#">
-                            Eventos
-                        </a>
-                    </li>
+                <div class="container">
 
-                </ul>
+                    <!-- Logo -->
+                    <a class="navbar-brand vaotrip-logo" th:href="@{/}">
+                        VaoTrip
+                    </a>
 
 
-                <!-- Usuario -->
-                <ul class="navbar-nav flex-row vaotrip-user-nav">
+                    <!-- Navegación principal -->
+                    <ul class="navbar-nav flex-row vaotrip-main-nav">
 
-                    <!-- Usuario autenticado -->
-                    <li class="nav-item" sec:authorize="isAuthenticated()">
-                        <span class="nav-link" th:text="${userName}"></span>
-                    </li>
-                    <li class="nav-item" sec:authorize="isAuthenticated()">
-                        <form th:action="@{/logout}" method="post">
-                            <button type="submit" class="nav-link">Logout</button>
-                        </form>
-                    </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="/destinos">
+                                Destinos
+                            </a>
+                        </li>
 
-                    <!-- Usuario anónimo -->
-                    <li class="nav-item" sec:authorize="isAnonymous()">
-                        <a class="nav-link" th:href="@{/login}">Login</a>
-                    </li>
-                    <li class="nav-item" sec:authorize="isAnonymous()">
-                        <a class="nav-link" th:href="@{/registro}">Sign up</a>
-                    </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="#">
+                                Habitaciones
+                            </a>
+                        </li>
 
-                    <li class="nav-item">
-                        <a class="nav-link language-link" href="#">
-                            ES <span class="language-arrow">⌄</span>
-                        </a>
-                    </li>
-                </ul>
+                        <li class="nav-item">
+                            <a class="nav-link" href="#">
+                                Eventos
+                            </a>
+                        </li>
 
-            </div>
-
-        </nav>
-
-    </header>
+                    </ul>
 
 
-    <!-- ========================================
-             CATÁLOGO
-             ======================================== -->
+                    <!-- Usuario -->
+                    <ul class="navbar-nav flex-row vaotrip-user-nav">
 
-    <main>
+                        <!-- Usuario autenticado -->
+                        <li class="nav-item" sec:authorize="isAuthenticated()">
+                            <span class="nav-link" th:text="${userName}"></span>
+                        </li>
+                        <li class="nav-item" sec:authorize="isAuthenticated()">
+                            <form th:action="@{/logout}" method="post">
+                                <button type="submit" class="nav-link">Logout</button>
+                            </form>
+                        </li>
 
-        <section class="tour-catalog">
+                        <!-- Usuario anónimo -->
+                        <li class="nav-item" sec:authorize="isAnonymous()">
+                            <a class="nav-link" th:href="@{/login}">Login</a>
+                        </li>
+                        <li class="nav-item" sec:authorize="isAnonymous()">
+                            <a class="nav-link" th:href="@{/registro}">Sign up</a>
+                        </li>
 
-            <div class="container">
-
-
-                <!-- Encabezado -->
-
-                <div class="catalog-heading">
-
-                    <p class="catalog-subtitle">
-                        DESCUBRE EL PERÚ
-                    </p>
-
-                    <h1 class="catalog-title">
-                        Tours y experiencias
-                    </h1>
-
-                    <p class="catalog-description">
-                        Encuentra experiencias para descubrir algunos de
-                        los destinos más increíbles del Perú.
-                    </p>
+                        <li class="nav-item">
+                            <a class="nav-link language-link" href="#">
+                                ES <span class="language-arrow">⌄</span>
+                            </a>
+                        </li>
+                    </ul>
 
                 </div>
 
+            </nav>
 
-                <!-- ========================================
-                         TOURS
-                         ======================================== -->
-                <div class="row g-4">
+        </header>
 
-                    <div th:if="${tours.empty}" class="text-center mt-4">
 
-                        <p>No hay tours disponibles actualmente.</p>
+        <!-- ========================================
+                 CATÁLOGO
+                 ======================================== -->
+
+        <main>
+
+            <section class="tour-catalog">
+
+                <div class="container">
+
+
+                    <!-- Encabezado -->
+
+                    <div class="catalog-heading">
+
+                        <p class="catalog-subtitle">
+                            DESCUBRE EL PERÚ
+                        </p>
+
+                        <h1 class="catalog-title">
+                            Tours y experiencias
+                        </h1>
+
+                        <p class="catalog-description">
+                            Encuentra experiencias para descubrir algunos de
+                            los destinos más increíbles del Perú.
+                        </p>
 
                     </div>
 
-                    <div class="col-3" th:each="tour : ${tours.content}">
 
-                        <article class="tour-card">
+                    <!-- ========================================
+                             TOURS
+                             ======================================== -->
+                    <div class="row g-4">
 
-                            <!-- Imagen provisional -->
-                            <a th:href="@{/tours/{id}(id=${tour.id})}">
-                                <img src="/img/tour-default.jpg" th:src="@{/img/tour-default.jpg}" alt="Tour turístico"
-                                    class="tour-card-img">
-                            </a>
+                        <div th:if="${tours.empty}" class="text-center mt-4">
 
-                            <div class="tour-card-body">
+                            <p>No hay tours disponibles actualmente.</p>
 
-                                <p class="tour-origin" th:text="'Desde ' + ${tour.locationName}">
-                                    Desde Lima
-                                </p>
+                        </div>
 
-                                <h2 class="tour-name">
-                                    <a th:href="@{/tours/{id}(id=${tour.id})}" th:text="${tour.title}"
-                                        class="text-decoration-none text-reset">Nombre del tour</a>
-                                </h2>
+                        <div class="col-3" th:each="tour : ${tours.content}">
 
-                                <p class="tour-duration" th:text="${tour.durationHours} + ' horas'">
-                                </p>
+                            <article class="tour-card">
 
-                                <div class="tour-footer">
+                                <!-- Imagen provisional -->
+                                <img src="/img/tour-default.jpg" th:src="@{/img/tour-default.jpg}" alt="Tour turístico" class="tour-card-img">
 
-                                    <button type="button" class="btn btn-warning tour-buy-button">
-                                        Comprar
-                                    </button>
+                                <div class="tour-card-body">
 
-                                    <span class="tour-price" th:text="${tour.price}">
-                                        $45
-                                    </span>
+                                    <p class="tour-origin" th:text="'Desde ' + ${tour.locationName}">
+                                        Desde Lima
+                                    </p>
+
+                                    <h2 class="tour-name text-decoration-none text-reset" th:text="${tour.title}">
+                                        Nombre del tour                                        
+                                    </h2>
+
+                                    <p class="tour-duration" th:text="${tour.durationHours} + ' horas'">
+                                    </p>
+
+                                    <div class="tour-footer">
+
+                                        
+                                        <a th:href="@{/tours/{id}(id=${tour.id})}" class="btn btn-warning tour-buy-button">
+                                            Ver detalles
+                                        </a>
+
+                                        <span class="tour-price" th:text="${tour.price}">
+                                            $45
+                                        </span>
+
+                                    </div>
 
                                 </div>
 
-                            </div>
+                            </article>
 
-                        </article>
+                        </div>
 
                     </div>
+                    <!--Botones de paginación -->
 
+                    <div class="d-flex justify-content-center mt-4" th:if="${tours.totalPages > 1}">
+
+                        <a class="btn btn-outline-secondary me-2" th:if="${tours.hasPrevious()}"
+                           th:href="@{/destinos(page=${tours.number - 1})}">
+                            Anterior
+                        </a>
+
+                        <span class="align-self-center">
+                            Página
+                            <span th:text="${tours.number + 1}"></span>
+                            de
+                            <span th:text="${tours.totalPages}"></span>
+                        </span>
+
+                        <a class="btn btn-outline-secondary ms-2" th:if="${tours.hasNext()}"
+                           th:href="@{/destinos(page=${tours.number + 1})}">
+                            Siguiente
+                        </a>
+
+                    </div>
                 </div>
-                <!--Botones de paginación -->
 
-                <div class="d-flex justify-content-center mt-4" th:if="${tours.totalPages > 1}">
+            </section>
 
-                    <a class="btn btn-outline-secondary me-2" th:if="${tours.hasPrevious()}"
-                        th:href="@{/destinos(page=${tours.number - 1})}">
-                        Anterior
-                    </a>
-
-                    <span class="align-self-center">
-                        Página
-                        <span th:text="${tours.number + 1}"></span>
-                        de
-                        <span th:text="${tours.totalPages}"></span>
-                    </span>
-
-                    <a class="btn btn-outline-secondary ms-2" th:if="${tours.hasNext()}"
-                        th:href="@{/destinos(page=${tours.number + 1})}">
-                        Siguiente
-                    </a>
-
-                </div>
-            </div>
-
-        </section>
-
-    </main>
+        </main>
 
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"
-        integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI" crossorigin="anonymous">
+        <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"
+                integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI" crossorigin="anonymous">
         </script>
 
-</body>
+    </body>
 
 </html>
