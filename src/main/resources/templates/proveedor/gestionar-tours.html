@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Gestionar tours | VaoTrip</title>
+
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+        <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
+        <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+        <link rel="stylesheet" th:href="@{/css/proveedor.css}" href="/css/proveedor.css">
+    </head>
+    <body class="proveedor-panel">
+        <div class="proveedor-layout">
+            <div th:replace="~{fragments/sidebar-proveedor :: sidebar-proveedor}"></div>
+
+            <main class="proveedor-main">
+                <header class="proveedor-topbar">
+                    <a class="proveedor-topbar__brand" th:href="@{/}">VaoTrip</a>
+                    <p class="proveedor-breadcrumb mb-0">Panel del proveedor <i class="bi bi-chevron-right" aria-hidden="true"></i> <strong>Gestionar tours</strong></p>
+                    <span class="proveedor-topbar__context">Panel del proveedor</span>
+                </header>
+
+                <section class="proveedor-content" aria-labelledby="titulo-gestion-tours">
+                    <div class="proveedor-page-heading">
+                        <div>
+                            <h1 id="titulo-gestion-tours">Gestionar tours</h1>
+                            <p>Administra tus experiencias y mantén tu oferta al día.</p>
+                        </div>
+                        <button class="btn proveedor-button-primary" type="button" disabled>
+                            <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                            Crear tour
+                        </button>
+                    </div>
+
+                    <div class="row g-3 proveedor-stats" aria-label="Resumen de tours">
+                        <div class="col-6 col-xl-3">
+                            <article class="proveedor-card proveedor-stat">
+                                <div><span class="proveedor-stat__label">Cantidad de tours</span><strong>1</strong></div>
+                                <i class="bi bi-compass proveedor-stat__icon" aria-hidden="true"></i>
+                            </article>
+                        </div>
+                        <div class="col-6 col-xl-3">
+                            <article class="proveedor-card proveedor-stat">
+                                <div><span class="proveedor-stat__label">Aprobados</span><strong>1</strong></div>
+                                <i class="bi bi-check2-circle proveedor-stat__icon" aria-hidden="true"></i>
+                            </article>
+                        </div>
+                        <div class="col-6 col-xl-3">
+                            <article class="proveedor-card proveedor-stat">
+                                <div><span class="proveedor-stat__label">Pendientes</span><strong>0</strong></div>
+                                <i class="bi bi-hourglass-split proveedor-stat__icon" aria-hidden="true"></i>
+                            </article>
+                        </div>
+                        <div class="col-6 col-xl-3">
+                            <article class="proveedor-card proveedor-stat">
+                                <div><span class="proveedor-stat__label">Reservas recibidas</span><strong>8</strong></div>
+                                <i class="bi bi-ticket-perforated proveedor-stat__icon" aria-hidden="true"></i>
+                            </article>
+                        </div>
+                    </div>
+
+                    <article class="proveedor-card proveedor-tour">
+                        <img class="proveedor-tour__image"
+                             th:src="@{/img/lima.jpg}" src="/img/lima.jpg"
+                             alt="Vista del Centro Histórico de Lima">
+                        <div class="proveedor-tour__body">
+                            <div class="proveedor-tour__heading">
+                                <div>
+                                    <h2>Tour Centro Histórico de Lima</h2>
+                                    <div class="proveedor-tour__meta">
+                                        <span><i class="bi bi-geo-alt" aria-hidden="true"></i> Lima, Perú</span>
+                                        <span><i class="bi bi-clock" aria-hidden="true"></i> 4 horas</span>
+                                        <span><i class="bi bi-people" aria-hidden="true"></i> Hasta 12 personas</span>
+                                    </div>
+                                </div>
+                                <span class="proveedor-status">APROBADO</span>
+                            </div>
+
+                            <p class="proveedor-tour__description">
+                                Descubre la historia y la arquitectura de Lima en un recorrido a pie por sus plazas,
+                                balcones coloniales y rincones llenos de vida.
+                            </p>
+
+                            <div class="proveedor-tour__footer">
+                                <div class="proveedor-tour__price"><strong>USD 85</strong><span>/ persona</span></div>
+                                <div class="proveedor-tour__actions">
+                                    <button class="btn proveedor-button-outline" type="button" disabled>Editar</button>
+                                    <button class="btn proveedor-button-outline" type="button" disabled>Gestionar disponibilidad</button>
+                                    <button class="btn proveedor-button-primary" type="button" disabled>Ver reservas</button>
+                                </div>
+                            </div>
+                        </div>
+                    </article>
+                </section>
+            </main>
+        </div>
+    </body>
+</html>

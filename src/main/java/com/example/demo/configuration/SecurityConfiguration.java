@@ -40,6 +40,7 @@ public class SecurityConfiguration {
                 .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/", "/destinos", "/login", "/registro", "/registro/**", "/css/**", "/js/**", "/img/**").permitAll()
                 .requestMatchers("/submit").hasAnyRole("TURISTA", "PROVEEDOR")
+                .requestMatchers("/proveedor/**").hasRole("PROVEEDOR")
                 .requestMatchers("/admin/**").hasRole("ADMIN")
                 .anyRequest().authenticated()
                 )

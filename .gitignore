@@ -33,3 +33,7 @@ nbactions.xml
 
 ### VS Code ###
 .vscode/
+
+markdowns-/
+docs/
+.docs
