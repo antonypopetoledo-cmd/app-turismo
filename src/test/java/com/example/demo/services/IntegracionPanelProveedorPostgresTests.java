@@ -15,18 +15,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.example.demo.dtos.ResumenToursProveedorDTO;
 import com.example.demo.dtos.TourCardDTO;
 import com.example.demo.controllers.TourController;
-import com.example.demo.models.Supplier;
 import com.example.demo.models.Tour;
-import com.example.demo.repositories.SupplierRepository;
-import com.example.demo.services.UserService;
+import com.example.demo.pruebas.DatosPrueba;
+import com.example.demo.pruebas.PruebaPostgres;
+import com.example.demo.pruebas.RegistroSql;
 import java.util.ArrayList;
 import java.util.List;
-import org.hibernate.resource.jdbc.spi.StatementInspector;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.boot.webmvc.test.autoconfigure.MockMvcPrint;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
@@ -34,16 +30,12 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.ui.ExtendedModelMap;
 import org.springframework.transaction.annotation.Transactional;
 
-@SpringBootTest(properties = {
-    "spring.jpa.hibernate.ddl-auto=none",
-    "spring.jpa.properties.hibernate.session_factory.statement_inspector=com.example.demo.services.IntegracionPanelProveedorPostgresTests$RegistroSql"
-})
-@AutoConfigureMockMvc(print = MockMvcPrint.NONE)
-@Transactional(readOnly = true)
+@PruebaPostgres
+@Transactional
 class IntegracionPanelProveedorPostgresTests {
 
     @Autowired
-    private SupplierRepository proveedorRepo;
+    private DatosPrueba datos;
 
     @Autowired
     private TourService servicioTours;
@@ -62,29 +54,30 @@ class IntegracionPanelProveedorPostgresTests {
 
     @Test
     void resumenIncluyeExclusivamenteDatosDelProveedorAutenticado() {
-        List<Supplier> proveedores = this.proveedorRepo.findAll();
-        assertFalse(proveedores.isEmpty(), "La base debe tener al menos un proveedor para esta integración");
+        var primero = datos.crearProveedor();
+        var segundo = datos.crearProveedor();
+        Long ubicacion = datos.crearUbicacion();
+        Long tourPrimero = datos.crearTour(primero.id(), ubicacion, "Tour del primer proveedor");
+        Long tourSegundo = datos.crearTour(segundo.id(), ubicacion, "Tour del segundo proveedor");
 
-        for (Supplier proveedor : proveedores) {
-            String correo = proveedor.getUser().getEmail();
-            ResumenToursProveedorDTO resumen = this.servicioTours.getResumenToursProveedor(correo);
-            List<Long> idsToursDelProveedor = proveedor.getTours().stream()
-                    .map(Tour::getId)
-                    .toList();
+        verificarResumen(primero.correo(), tourPrimero);
+        verificarResumen(segundo.correo(), tourSegundo);
+    }
 
-            assertEquals(idsToursDelProveedor.size(), resumen.getTotalTours());
-            assertTrue(resumen.getTours().stream()
-                    .allMatch(tour -> idsToursDelProveedor.contains(tour.getId())));
-        }
+    private void verificarResumen(String correo, Long idTour) {
+        ResumenToursProveedorDTO resumen = servicioTours.getResumenToursProveedor(correo);
+        assertEquals(1, resumen.getTotalTours());
+        assertEquals(List.of(idTour), resumen.getTours().stream().map(TourCardDTO::getId).toList());
     }
 
     @Test
     void catalogoPublicoYDetalleContinuanConsultandoPostgres() {
+        Long idTour = datos.crearTour(datos.crearProveedor().id(), datos.crearUbicacion(), "Tour público");
         List<TourCardDTO> toursPublicos = this.servicioTours
                 .getCatalogTours(PageRequest.of(0, 20)).getContent();
 
-        assertFalse(toursPublicos.isEmpty(), "La base debe contener tours públicos aprobados y visibles");
-        Tour tour = this.servicioTours.getTourDetail(toursPublicos.get(0).getId());
+        assertEquals(List.of(idTour), toursPublicos.stream().map(TourCardDTO::getId).toList());
+        Tour tour = this.servicioTours.getTourDetail(idTour);
 
         assertNotNull(tour);
         assertEquals(Tour.ApprovalState.APROBADO, tour.getApprovalState());
@@ -93,16 +86,16 @@ class IntegracionPanelProveedorPostgresTests {
 
     @Test
     void panelYCatalogoRenderizanSusVistasYDetalleEntregaSuModelo() throws Exception {
-        Supplier proveedor = this.proveedorRepo.findAll().get(0);
-        String correo = proveedor.getUser().getEmail();
-        TourCardDTO tarjeta = this.servicioTours.getResumenToursProveedor(correo).getTours().get(0);
-        Long idTour = tarjeta.getId();
+        var proveedor = datos.crearProveedor();
+        String correo = proveedor.correo();
+        String titulo = "Tour del panel de prueba";
+        Long idTour = datos.crearTour(proveedor.id(), datos.crearUbicacion(), titulo);
 
         this.mvc.perform(get("/proveedor/tours").with(user(correo).roles("PROVEEDOR")))
                 .andExpect(status().isOk())
                 .andExpect(view().name("proveedor/gestionar-tours"))
                 .andExpect(model().attributeExists("resumen"))
-                .andExpect(content().string(containsString(tarjeta.getTitle())));
+                .andExpect(content().string(containsString(titulo)));
 
         this.mvc.perform(get("/destinos"))
                 .andExpect(status().isOk())
@@ -120,30 +113,27 @@ class IntegracionPanelProveedorPostgresTests {
     }
 
     @Test
-    @Transactional
     void guardaFotografiaByteaYSirveAmbosOrigenesSinLeerBinariosEnLasVistas() throws Exception {
-        Long idTour = jdbc.queryForObject("""
-                select t.id from tours t where t.is_visible and t.approval_state = 'APROBADO'
-                  and not exists (select 1 from tours_images f where f.tour_id = t.id)
-                order by t.id limit 1
-                """, Long.class);
+        var proveedor = datos.crearProveedor();
+        var otroProveedor = datos.crearProveedor();
+        Long idTour = datos.crearTour(proveedor.id(), datos.crearUbicacion(), "Tour con fotografías");
         Tour tour = servicioTours.getTourDetail(idTour);
-        String correo = tour.getSupplier().getUser().getEmail();
+        String correo = proveedor.correo();
         byte[] png = AlmacenamientoFotosTourServiceTests.imagen("png", 10, 10);
         almacenamientoFotos.guardarParaTourNuevo(tour,
                 List.of(new MockMultipartFile("fotos", "portada.png", "image/png", png)), 0);
         Long idFoto = jdbc.queryForObject("select id from tours_images where tour_id = ?", Long.class, idTour);
         String urlGuardada = "/tours/fotos/" + idFoto;
         String urlExterna = "https://example.org/vaotrip-foto.jpg";
-        jdbc.update("""
-                insert into tours_images (id, tour_id, name, url, display_order, is_portrait)
-                values (9223372036854775807, ?, 'Foto externa', ?, 1, false)
-                """, idTour, urlExterna);
+        Long idFotoExterna = jdbc.queryForObject("""
+                insert into tours_images (tour_id, name, url, display_order, is_portrait)
+                values (?, 'Foto externa', ?, 1, false) returning id
+                """, Long.class, idTour, urlExterna);
 
         assertEquals(png.length, jdbc.queryForObject("select octet_length(image_data) from tours_images where id = ?",
                 Integer.class, idFoto));
         List<String> consultas = new ArrayList<>();
-        RegistroSql.consultas.set(consultas);
+        RegistroSql.iniciar(consultas);
         try {
             mvc.perform(get("/proveedor/tours").with(user(correo).roles("PROVEEDOR")))
                     .andExpect(status().isOk()).andExpect(content().string(containsString(urlGuardada)));
@@ -152,7 +142,7 @@ class IntegracionPanelProveedorPostgresTests {
             assertTrue(consultas.stream().anyMatch(sql -> sql.contains("tours_images")));
             assertFalse(consultas.stream().anyMatch(sql -> sql.contains("image_data")));
         } finally {
-            RegistroSql.consultas.remove();
+            RegistroSql.terminar();
         }
         mvc.perform(get("/tours/{id}", idTour)).andExpect(status().isOk())
                 .andExpect(content().string(containsString(urlGuardada)))
@@ -162,23 +152,14 @@ class IntegracionPanelProveedorPostgresTests {
                 .andExpect(content().contentType("image/png")).andExpect(content().bytes(png));
         mvc.perform(get("/tours/fotos/0")).andExpect(status().isNotFound());
         mvc.perform(get("/tours/fotos/{id}", Long.MAX_VALUE)).andExpect(status().isNotFound());
+        mvc.perform(get("/tours/fotos/{id}", idFotoExterna)).andExpect(status().isNotFound());
         jdbc.update("update tours set is_visible = false where id = ?", idTour);
         mvc.perform(get(urlGuardada)).andExpect(status().isNotFound());
-        mvc.perform(get(urlGuardada).with(user("otro@vaotrip.test").roles("PROVEEDOR")))
+        mvc.perform(get(urlGuardada).with(user(otroProveedor.correo()).roles("PROVEEDOR")))
                 .andExpect(status().isNotFound());
         mvc.perform(get(urlGuardada).with(user(correo).roles("TURISTA"))).andExpect(status().isNotFound());
         mvc.perform(get(urlGuardada).with(user(correo).roles("PROVEEDOR")))
                 .andExpect(status().isOk()).andExpect(content().bytes(png));
     }
 
-    public static class RegistroSql implements StatementInspector {
-        private static final ThreadLocal<List<String>> consultas = new ThreadLocal<>();
-
-        @Override
-        public String inspect(String sql) {
-            var registro = consultas.get();
-            if (registro != null) registro.add(sql);
-            return sql;
-        }
-    }
 }

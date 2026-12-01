@@ -13,40 +13,39 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
-import java.util.UUID;
+import com.example.demo.pruebas.DatosPrueba;
+import com.example.demo.pruebas.PruebaPostgres;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.boot.webmvc.test.autoconfigure.MockMvcPrint;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
-@SpringBootTest(properties = "spring.jpa.hibernate.ddl-auto=none")
-@AutoConfigureMockMvc(print = MockMvcPrint.NONE)
+@PruebaPostgres
 @Transactional
 class MisToursPostgresTests {
     private static final String RUTA = "/turista/mis-tours";
 
     @Autowired private MockMvc mvc;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private DatosPrueba datos;
 
     private final LocalDateTime ahora = LocalDateTime.now(ZoneId.of("America/Lima"));
-    private final String correo = UUID.randomUUID() + "@ejemplo.test";
-    private final String otroCorreo = UUID.randomUUID() + "@ejemplo.test";
+    private final String correo = DatosPrueba.correoNuevo();
     private Long turista;
-    private Long otroTurista;
+    private Long proveedor;
+    private Long ubicacion;
 
     @BeforeEach
     void crearTuristas() {
-        turista = crearTurista(correo);
-        otroTurista = crearTurista(otroCorreo);
+        turista = datos.crearTurista(correo);
     }
 
     @Test
     void listaSoloLasReservasDelTuristaEnOrdenConPortadaYDetalle() throws Exception {
+        String otroCorreo = DatosPrueba.correoNuevo();
+        Long otroTurista = datos.crearTurista(otroCorreo);
         reservar(turista, "Próximo lejano", 3, "CONFIRMADA", true, -11);
         Long tourCercano = reservar(turista, "Próximo cercano", 1, "CONFIRMADA", true, -12);
         reservar(otroTurista, "Reserva privada del segundo turista", 2, "CONFIRMADA", true, -13);
@@ -109,22 +108,12 @@ class MisToursPostgresTests {
                 .andExpect(status().isOk()).andExpect(content().string(containsString("Tu historial está vacío")));
     }
 
-    private Long crearTurista(String email) {
-        Long usuario = jdbc.queryForObject("""
-                insert into users (firstname, lastname, email, password, role, is_active, creation_date)
-                values ('Turista', 'Prueba', ?, 'sin-ingreso', 'TURISTA', true, ?) returning id
-                """, Long.class, email, ahora.toLocalDate());
-        return jdbc.queryForObject("insert into tourists (user_id) values (?) returning id", Long.class, usuario);
-    }
-
     private Long reservar(Long idTurista, String nombre, int dias, String estado, boolean visible, int latitud) {
-        Long tour = jdbc.queryForObject("""
-                insert into tours (supplier_id, location_id, title, description, meeting_point_address,
-                    meeting_point_latitud, meeting_point_longitud, finish_point_address, finish_point_latitud,
-                    finish_point_longitud, approval_state, is_visible, creation_date, total_price, duration_hours)
-                values ((select min(id) from suppliers), (select min(id) from locations), ?, 'Tour de prueba',
-                    'Puerta del museo', ?, -77, 'Lima', -12, -77, 'APROBADO', ?, ?, 99, 2) returning id
-                """, Long.class, nombre, latitud, visible, ahora.toLocalDate());
+        if (proveedor == null) {
+            proveedor = datos.crearProveedor().id();
+            ubicacion = datos.crearUbicacion();
+        }
+        Long tour = datos.crearTour(proveedor, ubicacion, nombre, visible, latitud);
         var salida = ahora.plusDays(dias);
         Long idSalida = jdbc.queryForObject("""
                 insert into tours_departures (tour_id, date, start_time, language, departure_state, price, quotas)

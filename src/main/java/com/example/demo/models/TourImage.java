@@ -21,6 +21,7 @@ public class TourImage {
     private String name;
     
     @Size(max = 500)
+    @Column(length = 500)
     private String url;
 
     @Column(name = "image_data", columnDefinition = "bytea")

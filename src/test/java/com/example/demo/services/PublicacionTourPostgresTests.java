@@ -7,9 +7,12 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import com.example.demo.services.GeocodificacionService.Coincidencia;
+import com.example.demo.pruebas.DatosPrueba;
+import com.example.demo.pruebas.PruebaPostgres;
 import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -19,20 +22,18 @@ import java.time.LocalTime;
 import java.time.temporal.TemporalAdjusters;
 import java.util.List;
 import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.boot.webmvc.test.autoconfigure.MockMvcPrint;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
-@SpringBootTest(properties = "spring.jpa.hibernate.ddl-auto=none")
-@AutoConfigureMockMvc(print = MockMvcPrint.NONE)
+@PruebaPostgres
 class PublicacionTourPostgresTests {
     private static final String ALTA = "/proveedor/tours/crear";
     private static final String PANEL = "/proveedor/tours";
@@ -47,13 +48,19 @@ class PublicacionTourPostgresTests {
     @Autowired private JdbcTemplate jdbc;
     @Autowired private EntityManager entidades;
     @Autowired private ReferenciasGeocodificacion referencias;
+    @Autowired private DatosPrueba datos;
+    private Long ubicacion;
+
+    @BeforeEach
+    void prepararUbicacion() {
+        ubicacion = datos.crearUbicacion();
+    }
 
     @Test
-    @Transactional
     void publicaTodoMuestraConfirmacionYAislaAlPropietario() throws Exception {
-        List<String> proveedores = correosProveedores();
-        String propietario = proveedores.get(0);
-        String otro = proveedores.get(1);
+        assertEquals(0, jdbc.queryForObject("select count(*) from suppliers", Integer.class));
+        String propietario = registrarProveedor("10000000001");
+        assertEquals(1, jdbc.queryForObject("select count(*) from suppliers", Integer.class));
         LocalDate lunes = proximoLunes();
         String titulo = "Publicación de prueba " + UUID.randomUUID();
         UUID inicio = emitir(propietario, CONSULTA_ENCUENTRO, ENCUENTRO);
@@ -69,12 +76,11 @@ class PublicacionTourPostgresTests {
                         .file(foto("segunda.png", segunda)).session(sesion)
                         .with(user(propietario).roles("PROVEEDOR")).with(csrf().asHeader()))
                 .andExpect(status().isCreated()).andExpect(header().string("Location", PANEL));
-        entidades.flush();
 
         Long id = jdbc.queryForObject("select id from tours where title = ?", Long.class, titulo);
         var general = jdbc.queryForMap("select * from tours where id = ?", id);
         assertEquals("Descripción del tour", general.get("description"));
-        assertEquals(ubicacion(), general.get("location_id"));
+        assertEquals(ubicacion, general.get("location_id"));
         assertEquals(propietario, jdbc.queryForObject("""
                 select u.email from suppliers s join users u on u.id = s.user_id where s.id = ?
                 """, String.class, general.get("supplier_id")));
@@ -102,6 +108,10 @@ class PublicacionTourPostgresTests {
         assertEquals(Boolean.TRUE, fotos.get(1).get("is_portrait"));
         assertArrayEquals(primera, (byte[]) fotos.get(0).get("image_data"));
         assertArrayEquals(segunda, (byte[]) fotos.get(1).get("image_data"));
+        for (var foto : fotos) {
+            assertNull(foto.get("url"));
+            assertEquals("image/png", foto.get("content_type"));
+        }
 
         var salidas = jdbc.queryForList("select * from tours_departures where tour_id = ? order by date", id);
         assertEquals(3, salidas.size());
@@ -122,6 +132,21 @@ class PublicacionTourPostgresTests {
                 .andExpect(content().string(containsString("El tour se publicó correctamente.")));
         mvc.perform(get(PANEL).session(sesion).with(user(propietario).roles("PROVEEDOR")))
                 .andExpect(content().string(not(containsString("El tour se publicó correctamente."))));
+
+        String turista = DatosPrueba.correoNuevo();
+        datos.crearTurista(turista);
+        Long idSalida = (Long) salidas.get(0).get("id");
+        mvc.perform(post("/tours/{id}/reservas", id).with(user(turista).roles("TURISTA")).with(csrf())
+                        .contentType("application/json").content("""
+                                {"salidaId":%d,"participantes":2,"precioVisto":"50.25"}
+                                """.formatted(idSalida)))
+                .andExpect(status().isCreated());
+        assertEquals(6, jdbc.queryForObject("select quotas from tours_departures where id = ?", Integer.class, idSalida));
+        mvc.perform(get("/turista/mis-tours").with(user(turista).roles("TURISTA")))
+                .andExpect(status().isOk()).andExpect(content().string(containsString(titulo)));
+
+        String otro = registrarProveedor("10000000002");
+        assertEquals(2, jdbc.queryForObject("select count(*) from suppliers", Integer.class));
         mvc.perform(get(PANEL).with(user(otro).roles("PROVEEDOR")))
                 .andExpect(status().isOk()).andExpect(content().string(not(containsString(titulo))));
         mvc.perform(get("/destinos").param("sort", "id,desc"))
@@ -131,7 +156,7 @@ class PublicacionTourPostgresTests {
     @Test
     @Transactional
     void reutilizaEncuentroYMarcaAgotadasLasSalidasSinCupos() throws Exception {
-        String propietario = correosProveedores().get(0);
+        String propietario = datos.crearProveedor().correo();
         String titulo = "Tour sin cupos " + UUID.randomUUID();
         String datos = formulario(titulo, proximoLunes(), emitir(propietario, CONSULTA_ENCUENTRO, ENCUENTRO))
                 .replace("\"cupos\": 8", "\"cupos\": 0");
@@ -147,9 +172,8 @@ class PublicacionTourPostgresTests {
 
     @Test
     void rechazaRolCsrfDatosInvalidosYReferenciaAjena() throws Exception {
-        List<String> proveedores = correosProveedores();
-        String propietario = proveedores.get(0);
-        String otro = proveedores.get(1);
+        String propietario = datos.crearProveedor().correo();
+        String otro = datos.crearProveedor().correo();
         String titulo = "No publicado " + UUID.randomUUID();
         String datos = formulario(titulo, proximoLunes(), emitir(propietario, CONSULTA_ENCUENTRO, ENCUENTRO));
         mvc.perform(multipart(ALTA).file(tour(datos)).with(user(propietario).roles("TURISTA")).with(csrf()))
@@ -166,7 +190,7 @@ class PublicacionTourPostgresTests {
 
     @Test
     void revierteTodasLasFilasSiLaFotoFallaDespuesDeInsertarTourParadasYSalidas() throws Exception {
-        String propietario = correosProveedores().get(0);
+        String propietario = datos.crearProveedor().correo();
         String titulo = "Prueba rollback " + UUID.randomUUID();
         String datos = formulario(titulo, proximoLunes(), emitir(propietario, CONSULTA_ENCUENTRO, ENCUENTRO));
         var antes = contarFilas();
@@ -180,7 +204,7 @@ class PublicacionTourPostgresTests {
     @Test
     @Transactional
     void editaDatosFotosYPrecioSinModificarSalidasReservadasOPasadas() throws Exception {
-        String propietario = correosProveedores().get(0);
+        String propietario = datos.crearProveedor().correo();
         String titulo = "Edición de prueba " + UUID.randomUUID();
         byte[] png = AlmacenamientoFotosTourServiceTests.imagen("png", 8, 8);
         Long id = crearTourDePrueba(propietario, titulo, png);
@@ -197,8 +221,8 @@ class PublicacionTourPostgresTests {
         jdbc.update("update tours_departures set date = ?, start_time = ? where id = ?", ayer, ayer.atTime(9, 30), salidaPasada);
         Long reserva = jdbc.queryForObject("""
                 insert into bookings(tour_departure_id, tourist_id, capacity, unit_price, total_price, booking_date, booking_state)
-                values (?, (select min(id) from tourists), 2, 50.25, 100.50, now(), 'CONFIRMADA') returning id
-                """, Long.class, salida);
+                values (?, ?, 2, 50.25, 100.50, now(), 'CONFIRMADA') returning id
+                """, Long.class, salida, datos.crearTurista(DatosPrueba.correoNuevo()));
         var salidasAntes = jdbc.queryForList("select * from tours_departures where tour_id = ? order by id", id);
         var reservaAntes = jdbc.queryForMap("select * from bookings where id = ?", reserva);
         var tourAntes = jdbc.queryForMap("select * from tours where id = ?", id);
@@ -277,14 +301,14 @@ class PublicacionTourPostgresTests {
     @Test
     @Transactional
     void bloqueaElPrecioCuandoTodasLasSalidasEstanReservadas() throws Exception {
-        String propietario = correosProveedores().get(0);
+        String propietario = datos.crearProveedor().correo();
         String titulo = "Precios protegidos " + UUID.randomUUID();
         Long id = crearTourDePrueba(propietario, titulo, AlmacenamientoFotosTourServiceTests.imagen("png", 8, 8));
         jdbc.update("""
                 insert into bookings(tour_departure_id, tourist_id, capacity, unit_price, total_price, booking_date, booking_state)
-                select d.id, (select min(id) from tourists), 1, d.price, d.price, now(), 'CONFIRMADA'
+                select d.id, ?, 1, d.price, d.price, now(), 'CONFIRMADA'
                 from tours_departures d where d.tour_id = ?
-                """, id);
+                """, datos.crearTurista(DatosPrueba.correoNuevo()), id);
 
         mvc.perform(get(rutaEdicion(id)).with(user(propietario).roles("PROVEEDOR")))
                 .andExpect(status().isOk())
@@ -300,23 +324,24 @@ class PublicacionTourPostgresTests {
 
     @Test
     void otroProveedorNoPuedeAbrirNiGuardarLaEdicion() throws Exception {
-        var proveedores = correosProveedores();
-        Long id = idTourPropio(proveedores.get(0));
+        var propietario = datos.crearProveedor();
+        String otro = datos.crearProveedor().correo();
+        Long id = datos.crearTour(propietario.id(), ubicacion, "Tour para aislar edición");
         String datos = formularioEdicion("Intento ajeno", "\"mismoPunto\": true");
-        mvc.perform(get(rutaEdicion(id)).with(user(proveedores.get(1)).roles("PROVEEDOR")))
+        mvc.perform(get(rutaEdicion(id)).with(user(otro).roles("PROVEEDOR")))
                 .andExpect(status().isNotFound());
         mvc.perform(editar(id, datos, "{\"paradas\":[null,null],\"fotos\":[]}")
-                        .with(user(proveedores.get(1)).roles("PROVEEDOR")).with(csrf()))
+                        .with(user(otro).roles("PROVEEDOR")).with(csrf()))
                 .andExpect(status().isNotFound());
         mvc.perform(editar(id, datos, "{\"paradas\":[null,null],\"fotos\":[]}")
-                        .with(user(proveedores.get(0)).roles("PROVEEDOR")))
+                        .with(user(propietario.correo()).roles("PROVEEDOR")))
                 .andExpect(status().isForbidden());
     }
 
     @Test
     void edicionRechazaDireccionNoVerificadaYRevierteCambiosAnteFotoInvalida() throws Exception {
-        String propietario = correosProveedores().get(0);
-        Long id = idTourPropio(propietario);
+        String propietario = datos.crearProveedor().correo();
+        Long id = crearTourDePrueba(propietario, "Tour para probar la reversión", AlmacenamientoFotosTourServiceTests.imagen("png", 8, 8));
         var antes = jdbc.queryForMap("select * from tours where id = ?", id);
         var conteoAntes = contarFilas();
         String datos = formularioEdicion("Edición que no se guarda", "\"mismoPunto\": true")
@@ -337,14 +362,15 @@ class PublicacionTourPostgresTests {
     @Test
     @Transactional
     void rechazaUnaFotoDeOtroTourAunqueElTourEditadoSeaPropio() throws Exception {
-        var proveedores = correosProveedores();
+        String propietario = datos.crearProveedor().correo();
+        String otro = datos.crearProveedor().correo();
         byte[] png = AlmacenamientoFotosTourServiceTests.imagen("png", 8, 8);
-        Long id = crearTourDePrueba(proveedores.get(0), "Galería de prueba " + UUID.randomUUID(), png);
-        Long otroTour = crearTourDePrueba(proveedores.get(1), "Galería ajena " + UUID.randomUUID(), png);
+        Long id = crearTourDePrueba(propietario, "Galería de prueba", png);
+        Long otroTour = crearTourDePrueba(otro, "Galería ajena", png);
         Long fotoAjena = jdbc.queryForObject("select id from tours_images where tour_id = ?", Long.class, otroTour);
         mvc.perform(editar(id, formularioEdicion("No guardado", "\"mismoPunto\": true"),
                         "{\"paradas\":[null,null],\"fotos\":[%d]}".formatted(fotoAjena))
-                        .with(user(proveedores.get(0)).roles("PROVEEDOR")).with(csrf()))
+                        .with(user(propietario).roles("PROVEEDOR")).with(csrf()))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errores[0].campo").value("fotos"));
     }
 
@@ -353,7 +379,9 @@ class PublicacionTourPostgresTests {
         mvc.perform(multipart(ALTA).file(tour(formulario(titulo, proximoLunes(), referencia)))
                         .file(foto("portada.png", png)).with(user(propietario).roles("PROVEEDOR")).with(csrf()))
                 .andExpect(status().isCreated());
-        entidades.flush();
+        if (TransactionSynchronizationManager.isActualTransactionActive()) {
+            entidades.flush();
+        }
         return jdbc.queryForObject("select id from tours where title = ?", Long.class, titulo);
     }
 
@@ -362,13 +390,6 @@ class PublicacionTourPostgresTests {
                 insert into tours_images(tour_id, name, url, display_order, is_portrait)
                 values (?, ?, 'https://example.org/tour.jpg', ?, false) returning id
                 """, Long.class, tourId, nombre, orden);
-    }
-
-    private Long idTourPropio(String correo) {
-        return jdbc.queryForObject("""
-                select min(t.id) from tours t join suppliers s on s.id = t.supplier_id join users u on u.id = s.user_id
-                where u.email = ?
-                """, Long.class, correo);
     }
 
     private String rutaEdicion(Long id) { return "/proveedor/tours/editar/" + id; }
@@ -384,7 +405,7 @@ class PublicacionTourPostgresTests {
                  "inclusiones":["Guía local"],"exclusiones":["Bebidas"],"recomendaciones":["Protector solar"],
                  "restricciones":["No mascotas"],"paradas":["Museo renovado","Plaza"],
                  "encuentro":{"direccion":"%s"}, %s}
-                """.formatted(titulo, ubicacion(), ENCUENTRO.direccion(), adicionales);
+                """.formatted(titulo, ubicacion, ENCUENTRO.direccion(), adicionales);
     }
 
     private java.util.Map<String, Object> contarFilas() {
@@ -402,13 +423,16 @@ class PublicacionTourPostgresTests {
         return referencias.emitir(correo, consulta, List.of(coincidencia)).get(0).referencia();
     }
 
-    private List<String> correosProveedores() {
-        var correos = jdbc.queryForList("select u.email from suppliers s join users u on u.id = s.user_id order by s.id", String.class);
-        assertTrue(correos.size() >= 2, "Se necesitan dos proveedores de prueba");
-        return correos;
+    private String registrarProveedor(String ruc) throws Exception {
+        String correo = DatosPrueba.correoNuevo();
+        mvc.perform(post("/registro/proveedor").with(csrf())
+                        .param("email", correo).param("password", "solo-pruebas")
+                        .param("firstname", "Guía").param("lastname", "Prueba").param("type", "INDEPENDIENTE")
+                        .param("country", "Perú").param("ruc", ruc).param("phone", "999000001")
+                        .param("businessUrl", "https://example.org"))
+                .andExpect(redirectedUrl("/login"));
+        return correo;
     }
-
-    private Long ubicacion() { return jdbc.queryForObject("select min(id) from locations", Long.class); }
 
     private LocalDate proximoLunes() { return LocalDate.now().with(TemporalAdjusters.next(DayOfWeek.MONDAY)); }
 
@@ -419,7 +443,7 @@ class PublicacionTourPostgresTests {
                  "encuentro":{"direccion":"%s","referencia":"%s"},"mismoPunto": true,
                  "paradas":["Mirador","Museo"],"fechaInicial":"%s","fechaFinal":"%s","dias":["MONDAY","WEDNESDAY"],
                  "hora":"09:30","idioma":"Español","cupos": 8,"precio":"50.25"}
-                """.formatted(titulo, ubicacion(), CONSULTA_ENCUENTRO, referencia, lunes, lunes.plusDays(7));
+                """.formatted(titulo, ubicacion, CONSULTA_ENCUENTRO, referencia, lunes, lunes.plusDays(7));
     }
 
     private MockMultipartFile tour(String json) {

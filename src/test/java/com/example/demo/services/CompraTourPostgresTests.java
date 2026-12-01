@@ -12,31 +12,27 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import com.example.demo.dtos.CompraTourDTO.Confirmacion;
+import com.example.demo.pruebas.DatosPrueba;
+import com.example.demo.pruebas.PruebaPostgres;
 import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
-import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.boot.webmvc.test.autoconfigure.MockMvcPrint;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.support.TransactionTemplate;
 
-@SpringBootTest(properties = "spring.jpa.hibernate.ddl-auto=none")
-@AutoConfigureMockMvc(print = MockMvcPrint.NONE)
+@PruebaPostgres
 class CompraTourPostgresTests {
     private static final LocalDate HOY = LocalDate.now(ZoneId.of("America/Lima"));
     @Autowired private MockMvc mvc;
@@ -44,39 +40,16 @@ class CompraTourPostgresTests {
     @Autowired private CompraTourService compras;
     @Autowired private EntityManager entidades;
     @Autowired private TransactionTemplate transaccion;
+    @Autowired private DatosPrueba datos;
     private String primerTurista;
-    private String segundoTurista;
     private Long tour;
     private Long salida;
 
     @BeforeEach
     void crearDatos() {
-        tour = jdbc.queryForObject("""
-                insert into tours (supplier_id, location_id, title, description, meeting_point_address,
-                    meeting_point_latitud, meeting_point_longitud, finish_point_address,
-                    finish_point_latitud, finish_point_longitud, approval_state, is_visible, creation_date,
-                    total_price, duration_hours)
-                values ((select min(id) from suppliers), (select min(id) from locations),
-                    ?, 'Tour de prueba', 'Lima', -12, -77, 'Lima', -12, -77, 'APROBADO', true, ?, 99, 2)
-                returning id
-                """, Long.class, "Reserva de prueba " + UUID.randomUUID(), HOY);
+        tour = datos.crearTour(datos.crearProveedor().id(), datos.crearUbicacion(), "Tour para reserva");
         salida = crearSalida(HOY.plusDays(1), "DISPONIBLE", 2);
         primerTurista = crearTurista();
-        segundoTurista = crearTurista();
-    }
-
-    @AfterEach
-    void borrarDatosDePrueba() {
-        if (tour != null) {
-            jdbc.update("delete from bookings where tour_departure_id in (select id from tours_departures where tour_id = ?)", tour);
-            jdbc.update("delete from tours_departures where tour_id = ?", tour);
-            jdbc.update("delete from tours where id = ?", tour);
-        }
-        for (String correo : new String[]{primerTurista, segundoTurista}) {
-            if (correo == null) continue;
-            jdbc.update("delete from tourists where user_id = (select id from users where email = ?)", correo);
-            jdbc.update("delete from users where email = ?", correo);
-        }
     }
 
     @Test
@@ -174,7 +147,7 @@ class CompraTourPostgresTests {
 
     @Test
     void evitaSobreventaConDosTuristasSimultaneos() throws Exception {
-        assertEquals(List.of(201, 409), confirmarEnParalelo(primerTurista, segundoTurista));
+        assertEquals(List.of(201, 409), confirmarEnParalelo(primerTurista, crearTurista()));
         assertEquals(1, cantidadReservas());
         assertEquals(0, cuposRestantes());
     }
@@ -224,12 +197,8 @@ class CompraTourPostgresTests {
     }
 
     private String crearTurista() {
-        String correo = UUID.randomUUID() + "@ejemplo.test";
-        Long usuario = jdbc.queryForObject("""
-                insert into users (firstname, lastname, email, password, role, is_active, creation_date)
-                values ('Turista', 'Prueba', ?, 'sin-ingreso', 'TURISTA', true, ?) returning id
-                """, Long.class, correo, HOY);
-        jdbc.update("insert into tourists (user_id) values (?)", usuario);
+        String correo = DatosPrueba.correoNuevo();
+        datos.crearTurista(correo);
         return correo;
     }
 
