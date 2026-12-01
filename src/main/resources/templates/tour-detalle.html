@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="es"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title th:text="${tour.title} + ' - VaoTrip'">Tour - VaoTrip</title>
+
+        <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css"
+              rel="stylesheet"
+              integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB"
+              crossorigin="anonymous">
+
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Volkhov:wght@700&display=swap"
+              rel="stylesheet">
+
+        <link rel="stylesheet" th:href="@{/css/index.css}" href="/css/index.css">
+
+        <style>
+            .tour-hero-img { height: 460px; object-fit: cover; }
+            .tour-section-title { font-weight: 700; color: #181e4b; }
+            .tour-price-box { position: sticky; top: 20px; }
+            @media (max-width: 768px) { .tour-hero-img { height: 260px; } }
+        </style>
+    </head>
+
+    <body>
+
+        <header>
+            <nav class="navbar vaotrip-navbar">
+                <div class="container">
+                    <a class="navbar-brand vaotrip-logo" th:href="@{/}">VaoTrip</a>
+
+                    <ul class="navbar-nav flex-row vaotrip-main-nav">
+                        <li class="nav-item"><a class="nav-link" th:href="@{/destinos}">Destinos</a></li>
+                        <li class="nav-item"><a class="nav-link" href="#">Habitaciones</a></li>
+                        <li class="nav-item"><a class="nav-link" href="#">Eventos</a></li>
+                    </ul>
+
+                    <ul class="navbar-nav flex-row vaotrip-user-nav">
+                        <li class="nav-item" sec:authorize="isAuthenticated()">
+                            <span class="nav-link" th:text="${userName}"></span>
+                        </li>
+                        <li class="nav-item" sec:authorize="isAuthenticated()">
+                            <form th:action="@{/logout}" method="post">
+                                <button type="submit" class="nav-link">Logout</button>
+                            </form>
+                        </li>
+                        <li class="nav-item" sec:authorize="isAnonymous()">
+                            <a class="nav-link" th:href="@{/login}">Login</a>
+                        </li>
+                        <li class="nav-item" sec:authorize="isAnonymous()">
+                            <a class="nav-link" th:href="@{/registro}">Sign up</a>
+                        </li>
+                    </ul>
+                </div>
+            </nav>
+        </header>
+
+        <main class="container my-4">
+
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb">
+                    <li class="breadcrumb-item"><a th:href="@{/destinos}">Destinos</a></li>
+                    <li class="breadcrumb-item active" aria-current="page" th:text="${tour.title}">Tour</li>
+                </ol>
+            </nav>
+
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                <h1 class="h2 mb-0 me-2" th:text="${tour.title}">Título del tour</h1>
+
+                <span class="badge"
+                      th:classappend="${tour.approvalState.name() == 'APROBADO'} ? 'text-bg-success' :
+                                      (${tour.approvalState.name() == 'PENDIENTE'} ? 'text-bg-warning' : 'text-bg-danger')"
+                      th:text="${tour.approvalState}">APROBADO</span>
+            </div>
+
+            <div class="row g-4">
+
+                <div class="col-lg-8">
+
+                    <div th:if="${!images.isEmpty()}" id="tourCarousel"
+                         class="carousel slide mb-4" data-bs-ride="carousel">
+
+                        <div class="carousel-indicators" th:if="${images.size() > 1}">
+                            <button type="button" data-bs-target="#tourCarousel"
+                                    th:each="img, st : ${images}"
+                                    th:data-bs-slide-to="${st.index}"
+                                    th:classappend="${st.first} ? 'active'"
+                                    th:aria-current="${st.first} ? 'true'"></button>
+                        </div>
+
+                        <div class="carousel-inner rounded-4 shadow-sm">
+                            <div class="carousel-item" th:each="img, st : ${images}"
+                                 th:classappend="${st.first} ? 'active'">
+                                <img th:src="@{${img.url}}" th:alt="${img.name}"
+                                     class="d-block w-100 tour-hero-img">
+                            </div>
+                        </div>
+
+                        <th:block th:if="${images.size() > 1}">
+                            <button class="carousel-control-prev" type="button"
+                                    data-bs-target="#tourCarousel" data-bs-slide="prev">
+                                <span class="carousel-control-prev-icon"></span>
+                                <span class="visually-hidden">Anterior</span>
+                            </button>
+                            <button class="carousel-control-next" type="button"
+                                    data-bs-target="#tourCarousel" data-bs-slide="next">
+                                <span class="carousel-control-next-icon"></span>
+                                <span class="visually-hidden">Siguiente</span>
+                            </button>
+                        </th:block>
+                    </div>
+
+                    <img th:if="${images.isEmpty()}" th:src="@{/img/tour-default.jpg}"
+                         alt="Tour turístico" class="w-100 tour-hero-img rounded-4 shadow-sm mb-4">
+
+                    <section class="mb-4">
+                        <h2 class="h4 tour-section-title">Descripción</h2>
+                        <p class="text-secondary" th:text="${tour.description}">Descripción</p>
+                    </section>
+
+                    <section class="row g-3 mb-4">
+                        <div class="col-md-6">
+                            <div class="card h-100 border-success">
+                                <div class="card-header bg-success text-white fw-semibold">✔ Incluye</div>
+                                <ul class="list-group list-group-flush">
+                                    <li class="list-group-item" th:each="item : ${tour.inclusions}" th:text="${item}"></li>
+                                </ul>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="card h-100 border-danger">
+                                <div class="card-header bg-danger text-white fw-semibold">✘ No incluye</div>
+                                <ul class="list-group list-group-flush">
+                                    <li class="list-group-item" th:each="item : ${tour.exclusions}" th:text="${item}"></li>
+                                </ul>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="row g-3 mb-4">
+                        <div class="col-md-6">
+                            <div class="card h-100 border-info">
+                                <div class="card-header bg-info text-dark fw-semibold">💡 Recomendaciones</div>
+                                <ul class="list-group list-group-flush">
+                                    <li class="list-group-item" th:each="item : ${tour.recommendations}" th:text="${item}"></li>
+                                </ul>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="card h-100 border-warning">
+                                <div class="card-header bg-warning text-dark fw-semibold">⚠ Restricciones</div>
+                                <ul class="list-group list-group-flush">
+                                    <li class="list-group-item" th:each="item : ${tour.restrictions}" th:text="${item}"></li>
+                                </ul>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="mb-4">
+                        <h2 class="h4 tour-section-title">Punto de encuentro</h2>
+                        <p class="mb-1">📍 <span th:text="${tour.meetingPointAddress}">Dirección</span></p>
+                        <p class="text-secondary small">
+                            Latitud: <span th:text="${tour.meetingPointLatitud}"></span> ·
+                            Longitud: <span th:text="${tour.meetingPointLongitud}"></span>
+                        </p>
+                        <div class="ratio ratio-16x9 rounded-4 overflow-hidden shadow-sm">
+                            <iframe th:src="${mapUrl}" loading="lazy" title="Mapa del punto de encuentro"
+                                    style="border:0"></iframe>
+                        </div>
+                    </section>
+                </div>
+
+                <aside class="col-lg-4">
+                    <div class="card shadow-sm tour-price-box">
+                        <div class="card-body">
+
+                            <p class="text-secondary mb-0 small">Precio total</p>
+                            <p class="display-6 fw-bold mb-1" th:text="'S/ ' + ${tour.totalPrice}">S/ 45</p>
+                            <p class="text-secondary" th:text="'Duración: ' + ${tour.durationHours} + ' horas'"></p>
+
+                            <button type="button" class="btn btn-warning w-100 mb-3">Comprar</button>
+
+                            <hr>
+
+                            <h3 class="h6 tour-section-title">Datos del tour</h3>
+                            <dl class="row small mb-0">
+                                <dt class="col-6">ID proveedor</dt>
+                                <dd class="col-6" th:text="${tour.supplier.id}">1</dd>
+
+                                <dt class="col-6">Proveedor</dt>
+                                <dd class="col-6"
+                                    th:text="${tour.supplier.brand != null ? tour.supplier.brand : 'Guía independiente'}">Marca</dd>
+
+                                <dt class="col-6">ID ciudad</dt>
+                                <dd class="col-6" th:text="${tour.location.id}">1</dd>
+
+                                <dt class="col-6">Ciudad</dt>
+                                <dd class="col-6" th:text="${tour.location.name}">Lima</dd>
+
+                                <dt class="col-6">Estado</dt>
+                                <dd class="col-6" th:text="${tour.approvalState}">APROBADO</dd>
+                            </dl>
+                        </div>
+                    </div>
+                </aside>
+            </div>
+        </main>
+
+        <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"
+                integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI"
+                crossorigin="anonymous"></script>
+    </body>
+</html>

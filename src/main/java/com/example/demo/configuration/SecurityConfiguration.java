@@ -38,7 +38,7 @@ public class SecurityConfiguration {
         httpSecurity
                 .authenticationProvider(authenticationProvider())
                 .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/", "/destinos", "/login", "/registro", "/registro/**", "/css/**", "/js/**", "/img/**").permitAll()
+                .requestMatchers("/", "/destinos", "/tours/{id:\\d+}", "/login", "/registro", "/registro/**", "/css/**", "/js/**", "/img/**").permitAll()
                 .requestMatchers("/submit").hasAnyRole("TURISTA", "PROVEEDOR")
                 .requestMatchers("/proveedor/**").hasRole("PROVEEDOR")
                 .requestMatchers("/admin/**").hasRole("ADMIN")

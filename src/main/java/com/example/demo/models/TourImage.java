@@ -24,10 +24,11 @@ public class TourImage {
     @Size(max = 500)
     private String url;
     
-    @NotNull(message = "Order is mandatory")    
+    @NotNull(message = "Order is mandatory")
     @Min(0)
     @Max(20)
-    private Integer order;
+    @Column(name = "display_order")
+    private Integer displayOrder;
         
     private Boolean isPortrait;
 
@@ -66,12 +67,12 @@ public class TourImage {
         this.url = url;
     }
 
-    public Integer getOrder() {
-        return order;
+    public Integer getDisplayOrder() {
+        return displayOrder;
     }
 
-    public void setOrder(Integer order) {
-        this.order = order;
+    public void setDisplayOrder(Integer displayOrder) {
+        this.displayOrder = displayOrder;
     }
 
     public Boolean getIsPortrait() {
@@ -84,7 +85,7 @@ public class TourImage {
 
     @Override
     public String toString() {
-        return "TourImage{" + "id=" + id + ", tour=" + tour + ", name=" + name + ", url=" + url + ", order=" + order + ", isPortrait=" + isPortrait + '}';
+        return "TourImage{" + "id=" + id + ", tour=" + tour + ", name=" + name + ", url=" + url + ", displayOrder=" + displayOrder + ", isPortrait=" + isPortrait + '}';
     }
     
     
