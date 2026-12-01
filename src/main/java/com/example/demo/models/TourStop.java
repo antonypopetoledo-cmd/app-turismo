@@ -22,23 +22,21 @@ public class TourStop {
     @JoinColumn(name = "tour_id", nullable = false)        
     private Tour tour;
     
-    @NotNull(message = "Place is mandatory")
-    @ManyToOne
-    @JoinColumn(name = "place_id", nullable = false)        
+    @ManyToOne(optional = true)
+    @JoinColumn(name = "place_id")
     private Place place;
     
     @ElementCollection
     @CollectionTable(name = "tour_stop_activities", joinColumns = @JoinColumn(name = "tour_stop_id"))
     @Column(name = "recomendations")
-    @NotEmpty(message = "Recommendations are mandatory")
     private List<String> recommendations = new ArrayList<>();
 
     @NotNull(message = "Order is mandatory")
     @Min(0)
     @Max(20)    
-    private Integer order;
+    @Column(name = "display_order", nullable = false)
+    private Integer displayOrder;
     
-    @NotBlank(message = "Duration is mandatory")
     @Size(max = 255)
     private String duration;
 
@@ -85,12 +83,12 @@ public class TourStop {
         this.recommendations = recommendations;
     }
 
-    public Integer getOrder() {
-        return order;
+    public Integer getDisplayOrder() {
+        return displayOrder;
     }
 
-    public void setOrder(Integer order) {
-        this.order = order;
+    public void setDisplayOrder(Integer displayOrder) {
+        this.displayOrder = displayOrder;
     }
 
     public String getDuration() {
@@ -103,7 +101,7 @@ public class TourStop {
 
     @Override
     public String toString() {
-        return "TourStop{" + "id=" + id + ", name=" + name + ", tour=" + tour + ", place=" + place + ", recommendations=" + recommendations + ", order=" + order + ", duration=" + duration + '}';
+        return "TourStop{" + "id=" + id + ", name=" + name + ", tour=" + tour + ", place=" + place + ", recommendations=" + recommendations + ", displayOrder=" + displayOrder + ", duration=" + duration + '}';
     }
     
     

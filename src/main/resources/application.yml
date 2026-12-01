@@ -1,0 +1,10 @@
+spring:
+  servlet:
+    multipart:
+      max-file-size: 2MB
+      max-request-size: 12MB
+
+geocodificacion:
+  nominatim:
+    url: '${NOMINATIM_URL:https://nominatim.openstreetmap.org}'
+    user-agent: '${NOMINATIM_USER_AGENT:VaoTrip/1.0 (verificacion de puntos de tours)}'

@@ -1,0 +1,7 @@
+BEGIN;
+
+ALTER TABLE public.tour_stops
+    ALTER COLUMN place_id DROP NOT NULL,
+    ALTER COLUMN duration DROP NOT NULL;
+
+COMMIT;

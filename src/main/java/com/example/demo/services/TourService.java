@@ -1,34 +1,212 @@
 package com.example.demo.services;
 
+import com.example.demo.dtos.FotoTourDTO;
+import com.example.demo.dtos.RegisterTourDTO;
+import com.example.demo.dtos.ResumenToursProveedorDTO;
 import com.example.demo.dtos.TourCardDTO;
+import com.example.demo.models.Supplier;
 import com.example.demo.models.Tour;
+import com.example.demo.models.TourDeparture;
+import com.example.demo.models.TourStop;
+import com.example.demo.repositories.BookingRepository;
 import com.example.demo.repositories.LocationRepository;
 import com.example.demo.repositories.SupplierRepository;
 import com.example.demo.repositories.TourRepository;
+import com.example.demo.repositories.TourDepartureRepository;
+import com.example.demo.repositories.TourStopRepository;
+import com.example.demo.services.GeocodificacionService.Coincidencia;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.hibernate.Hibernate;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class TourService {
+    private static final int MAXIMO_DIAS_RANGO = 366;
+    private static final LocalDate MAXIMA_FECHA = LocalDate.of(9999, 12, 31);
     
     private final TourRepository tourRepo;
     private final SupplierRepository supplierRepo;
     private final LocationRepository locationRepo;
+    private final BookingRepository bookingRepo;
+    private final AlmacenamientoFotosTourService almacenamientoFotos;
+    private final TourStopRepository paradas;
+    private final TourDepartureRepository salidas;
+    private final ReferenciasGeocodificacion referencias;
 
-    public TourService(TourRepository tourRepo, SupplierRepository supplierRepo, LocationRepository locationRepo) {
+    public TourService(
+            TourRepository tourRepo,
+            SupplierRepository supplierRepo,
+            LocationRepository locationRepo,
+            BookingRepository bookingRepo,
+            AlmacenamientoFotosTourService almacenamientoFotos,
+            TourStopRepository paradas,
+            TourDepartureRepository salidas,
+            ReferenciasGeocodificacion referencias) {
         this.tourRepo = tourRepo;
         this.supplierRepo = supplierRepo;
         this.locationRepo = locationRepo;
+        this.bookingRepo = bookingRepo;
+        this.almacenamientoFotos = almacenamientoFotos;
+        this.paradas = paradas;
+        this.salidas = salidas;
+        this.referencias = referencias;
+    }
+
+    @Transactional
+    public void publicarTour(String correoProveedor, RegisterTourDTO datos, List<MultipartFile> fotos) {
+        Supplier proveedor = supplierRepo.findByUserEmail(correoProveedor)
+                .orElseThrow(() -> new PublicacionTourInvalida("formulario", "Proveedor no encontrado.", HttpStatus.FORBIDDEN));
+        var ubicacion = locationRepo.findById(datos.ubicacionId())
+                .orElseThrow(() -> new PublicacionTourInvalida("ubicacionId", "Selecciona una ubicación registrada."));
+        LocalDate hoy = LocalDate.now();
+        List<LocalDate> fechas = generarFechas(datos, hoy);
+        Coincidencia encuentro = verificarPunto(correoProveedor, datos.encuentro(), "encuentro");
+        Coincidencia fin = datos.mismoPunto() ? encuentro : verificarPunto(correoProveedor, datos.finalizacion(), "finalizacion");
+
+        Tour tour = new Tour();
+        tour.setSupplier(proveedor);
+        tour.setLocation(ubicacion);
+        tour.setTitle(datos.titulo().strip());
+        tour.setDescription(datos.descripcion().strip());
+        tour.setDurationHours(datos.duracionHoras());
+        tour.setInclusions(limpiarElementos(datos.inclusiones()));
+        tour.setExclusions(limpiarElementos(datos.exclusiones()));
+        tour.setRecommendations(limpiarElementos(datos.recomendaciones()));
+        tour.setRestrictions(limpiarElementos(datos.restricciones()));
+        tour.setMeetingPointAddress(encuentro.direccion());
+        tour.setMeetingPointLatitud(encuentro.latitud());
+        tour.setMeetingPointLongitud(encuentro.longitud());
+        tour.setFinishPointAddress(fin.direccion());
+        tour.setFinishPointLatitud(fin.latitud());
+        tour.setFinishPointLongitud(fin.longitud());
+        tour.setApprovalState(Tour.ApprovalState.APROBADO);
+        tour.setIsVisible(true);
+        tour.setCreationDate(hoy);
+        tour.setTotalPrice(datos.precio());
+        tourRepo.save(tour);
+
+        guardarParadas(tour, datos.paradas());
+        salidas.saveAll(fechas.stream().map(fecha -> crearSalida(tour, fecha, datos)).toList());
+        try {
+            almacenamientoFotos.guardarParaTourNuevo(tour, fotos, datos.indicePortada());
+        } catch (ResponseStatusException error) {
+            HttpStatus estado = HttpStatus.valueOf(error.getStatusCode().value());
+            throw new PublicacionTourInvalida("fotos", error.getReason(), estado);
+        }
+    }
+
+    private List<String> limpiarElementos(List<String> elementos) {
+        return elementos.stream().map(String::strip).toList();
+    }
+
+    private Coincidencia verificarPunto(String proveedor, RegisterTourDTO.Punto punto, String campo) {
+        if (punto == null) {
+            throw new PublicacionTourInvalida(campo, "Selecciona y verifica la dirección.");
+        }
+        Coincidencia coincidencia = referencias.resolver(proveedor, punto.direccion(), punto.referencia())
+                .orElseThrow(() -> new PublicacionTourInvalida(campo,
+                        "La verificación ya no es válida. Vuelve a verificar la dirección."));
+        if (coincidencia.direccion().length() > 255 || coincidencia.latitud().stripTrailingZeros().scale() > 18
+                || coincidencia.longitud().stripTrailingZeros().scale() > 18) {
+            throw new PublicacionTourInvalida(campo, "No se puede guardar esa coincidencia. Selecciona otra dirección.");
+        }
+        return coincidencia;
+    }
+
+    static List<LocalDate> generarFechas(RegisterTourDTO datos, LocalDate hoy) {
+        LocalDate inicial = datos.fechaInicial();
+        LocalDate fin = datos.fechaFinal();
+        if (inicial.isBefore(hoy)) {
+            throw new PublicacionTourInvalida("fechaInicial", "La fecha inicial debe ser hoy o posterior.");
+        }
+        if (fin.isBefore(inicial) || fin.isAfter(MAXIMA_FECHA)) {
+            throw new PublicacionTourInvalida("fechaFinal", "Selecciona una fecha final válida, igual o posterior a la inicial.");
+        }
+        if (ChronoUnit.DAYS.between(inicial, fin) >= MAXIMO_DIAS_RANGO) {
+            throw new PublicacionTourInvalida("fechaFinal", "El rango admite un máximo de 366 días inclusive.");
+        }
+        List<LocalDate> fechas = inicial.datesUntil(fin.plusDays(1))
+                .filter(fecha -> datos.dias().contains(fecha.getDayOfWeek())).toList();
+        if (fechas.isEmpty()) {
+            throw new PublicacionTourInvalida("dias", "El rango no contiene ninguno de los días seleccionados.");
+        }
+        return fechas;
+    }
+
+    private void guardarParadas(Tour tour, List<String> nombres) {
+        for (int indice = 0; indice < nombres.size(); indice++) {
+            TourStop parada = new TourStop();
+            parada.setTour(tour);
+            parada.setName(nombres.get(indice).strip());
+            parada.setDisplayOrder(indice);
+            paradas.save(parada);
+        }
+    }
+
+    private TourDeparture crearSalida(Tour tour, LocalDate fecha, RegisterTourDTO datos) {
+        TourDeparture salida = new TourDeparture();
+        salida.setTour(tour);
+        salida.setDate(fecha);
+        salida.setStartTime(fecha.atTime(datos.hora()));
+        salida.setLanguage(datos.idioma().strip());
+        salida.setQuotas(datos.cupos());
+        salida.setPrice(tour.getTotalPrice());
+        salida.setDepartureState(datos.cupos() == 0
+                ? TourDeparture.DepartureState.AGOTADO : TourDeparture.DepartureState.DISPONIBLE);
+        return salida;
     }
     
+    @Transactional(readOnly = true)
     public Page<TourCardDTO> getCatalogTours(Pageable pageable) {
         Page<Tour> toursPage = this.tourRepo.findByApprovalStateAndIsVisibleTrue(Tour.ApprovalState.APROBADO, pageable);
-        return toursPage.map(tour -> TourCardDTO.fromEntity(tour));
+        var portadas = obtenerPortadas(toursPage.getContent());
+        return toursPage.map(tour -> TourCardDTO.fromEntity(tour, urlPortada(tour, portadas)));
+    }
+
+    @Transactional(readOnly = true)
+    public ResumenToursProveedorDTO getResumenToursProveedor(String emailProveedor) {
+        Supplier proveedor = this.supplierRepo.findByUserEmail(emailProveedor)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Proveedor no encontrado"));
+        Long proveedorId = proveedor.getId();
+
+        var tours = this.tourRepo.findToursForSupplier(proveedorId);
+        var portadas = obtenerPortadas(tours);
+        var listaTours = tours.stream()
+                .map(tour -> TourCardDTO.paraPanelProveedor(tour, urlPortada(tour, portadas)))
+                .toList();
+
+        return new ResumenToursProveedorDTO(
+                listaTours,
+                this.tourRepo.countBySupplier_Id(proveedorId),
+                this.tourRepo.countBySupplier_IdAndApprovalState(proveedorId, Tour.ApprovalState.APROBADO),
+                this.tourRepo.countBySupplier_IdAndApprovalState(proveedorId, Tour.ApprovalState.PENDIENTE),
+                this.bookingRepo.contarReservasDelProveedor(proveedorId));
+    }
+
+    private Map<Long, FotoTourDTO> obtenerPortadas(List<Tour> tours) {
+        var ids = tours.stream().map(Tour::getId).toList();
+        Map<Long, FotoTourDTO> portadas = new HashMap<>();
+        for (FotoTourDTO foto : almacenamientoFotos.listarMetadatos(ids)) {
+            portadas.merge(foto.tourId(), foto, (primera, siguiente) ->
+                    Boolean.TRUE.equals(siguiente.portada()) && !Boolean.TRUE.equals(primera.portada())
+                            ? siguiente : primera);
+        }
+        return portadas;
+    }
+
+    private String urlPortada(Tour tour, Map<Long, FotoTourDTO> portadas) {
+        FotoTourDTO portada = portadas.get(tour.getId());
+        return portada == null ? null : portada.getUrl();
     }
 
         @Transactional(readOnly = true)
@@ -43,19 +221,11 @@ public class TourService {
         Hibernate.initialize(tour.getExclusions());
         Hibernate.initialize(tour.getRecommendations());
         Hibernate.initialize(tour.getRestrictions());
-        Hibernate.initialize(tour.getTourImages());
 
         return tour;
     }
     
     /*
-    public Tour createTour(RegisterTourDTO dto, Long supplierId) {
-        
-        Supplier supplier;
-        
-        Location location = this.locationRepo(dto)
-    }
-    
     public Tour getById(Long id) {
         return this.tourRepo.findById(id).orElse(null);
     }

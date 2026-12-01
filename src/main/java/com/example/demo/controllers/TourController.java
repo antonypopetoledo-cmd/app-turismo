@@ -1,12 +1,11 @@
 package com.example.demo.controllers;
 
 import com.example.demo.models.Tour;
-import com.example.demo.models.TourImage;
 import com.example.demo.models.User;
+import com.example.demo.services.AlmacenamientoFotosTourService;
 import com.example.demo.services.TourService;
 import com.example.demo.services.UserService;
 import java.math.BigDecimal;
-import java.util.Comparator;
 import java.util.List;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -20,10 +19,12 @@ public class TourController {
 
     private final UserService userService;
     private final TourService tourService;
+    private final AlmacenamientoFotosTourService almacenamientoFotos;
 
-    public TourController(UserService userService, TourService tourService) {
+    public TourController(UserService userService, TourService tourService, AlmacenamientoFotosTourService almacenamientoFotos) {
         this.userService = userService;
         this.tourService = tourService;
+        this.almacenamientoFotos = almacenamientoFotos;
     }
 
     private void addUserData(Authentication auth, Model model) {
@@ -40,11 +41,7 @@ public class TourController {
 
         Tour tour = this.tourService.getTourDetail(id);
 
-        // Imágenes ordenadas por su campo "displayOrder"
-        List<TourImage> images = tour.getTourImages().stream()
-                .sorted(Comparator.comparing(TourImage::getDisplayOrder,
-                        Comparator.nullsLast(Comparator.naturalOrder())))
-                .toList();
+        var images = almacenamientoFotos.listarMetadatos(List.of(id));
 
         // Mapa de OpenStreetMap centrado en el punto de encuentro (no requiere API key)
         BigDecimal lat = tour.getMeetingPointLatitud();

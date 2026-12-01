@@ -61,18 +61,22 @@ public class Tour {
     private String meetingPointAddress;
 
     @NotNull(message = "Meeting point latitude is mandatory")
+    @Column(precision = 38, scale = 18)
     private BigDecimal meetingPointLatitud;
 
     @NotNull(message = "Meeting point longitud is mandatory")
+    @Column(precision = 38, scale = 18)
     private BigDecimal meetingPointLongitud;
 
     @NotBlank(message = "Finish point address is mandatory")
     private String finishPointAddress;
 
     @NotNull(message = "Finish point latitude is mandatory")
+    @Column(precision = 38, scale = 18)
     private BigDecimal finishPointLatitud;
 
     @NotNull(message = "Finish point longitud is mandatory")
+    @Column(precision = 38, scale = 18)
     private BigDecimal finishPointLongitud;
 
     public enum ApprovalState {

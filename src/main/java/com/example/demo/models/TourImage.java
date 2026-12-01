@@ -20,9 +20,14 @@ public class TourImage {
     @Size(max = 255)
     private String name;
     
-    @NotBlank(message = "Url is mandatory")
     @Size(max = 500)
     private String url;
+
+    @Column(name = "image_data", columnDefinition = "bytea")
+    private byte[] imageData;
+
+    @Column(name = "content_type", length = 50)
+    private String contentType;
     
     @NotNull(message = "Order is mandatory")
     @Min(0)
@@ -60,11 +65,31 @@ public class TourImage {
     }
 
     public String getUrl() {
-        return url;
+        return resolverUrl(id, url);
+    }
+
+    public static String resolverUrl(Long id, String url) {
+        return url != null ? url : id == null ? null : "/tours/fotos/" + id;
     }
 
     public void setUrl(String url) {
         this.url = url;
+    }
+
+    public byte[] getImageData() {
+        return imageData;
+    }
+
+    public void setImageData(byte[] imageData) {
+        this.imageData = imageData;
+    }
+
+    public String getContentType() {
+        return contentType;
+    }
+
+    public void setContentType(String contentType) {
+        this.contentType = contentType;
     }
 
     public Integer getDisplayOrder() {

@@ -185,6 +185,19 @@
     margin-bottom: 22px;
 }
 
+.proveedor-filtros {
+    display: grid;
+    grid-template-columns: minmax(220px, 1fr) minmax(180px, 240px);
+    gap: 12px;
+    margin-bottom: 18px;
+}
+
+.proveedor-vacio {
+    padding: 28px;
+    color: var(--proveedor-suave);
+    text-align: center;
+}
+
 .proveedor-stat {
     display: flex;
     min-height: 100px;
@@ -271,6 +284,16 @@
     font-weight: 800;
 }
 
+.proveedor-status--pendiente {
+    color: #8a5b00;
+    background: #fff1c9;
+}
+
+.proveedor-status--rechazado {
+    color: #a83232;
+    background: #fde8e8;
+}
+
 .proveedor-tour__description {
     margin: 19px 0;
     color: #545d6b;
@@ -344,6 +367,150 @@
     opacity: 0.7;
 }
 
+.proveedor-asistente {
+    max-width: 980px;
+}
+
+.proveedor-asistente [hidden] {
+    display: none !important;
+}
+
+.proveedor-etapas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    list-style: none;
+}
+
+.proveedor-etapas li {
+    flex: 1 1 120px;
+}
+
+.proveedor-etapa {
+    display: flex;
+    width: 100%;
+    height: 100%;
+    align-items: center;
+    gap: 8px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--proveedor-suave);
+    font-size: 12px;
+    text-align: left;
+}
+
+.proveedor-etapa:not(:disabled):hover {
+    color: var(--proveedor-azul);
+    text-decoration: underline;
+}
+
+.proveedor-etapa:focus-visible {
+    outline: 2px solid var(--proveedor-azul);
+    outline-offset: 3px;
+}
+
+.proveedor-etapa__circulo {
+    display: grid;
+    flex: 0 0 28px;
+    height: 28px;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--proveedor-fondo);
+    font-weight: 800;
+}
+
+.proveedor-etapas [aria-current="step"],
+.proveedor-asistente h2,
+.proveedor-asistente .form-label {
+    color: var(--proveedor-azul);
+    font-weight: 800;
+}
+
+.proveedor-etapas [aria-current="step"] .proveedor-etapa__circulo {
+    background: var(--proveedor-amarillo);
+}
+
+.proveedor-etapa--completada .proveedor-etapa__circulo {
+    color: #176642;
+    background: #dff3e7;
+}
+
+.proveedor-etapa--completada[aria-current="step"] .proveedor-etapa__circulo {
+    background: #dff3e7;
+    box-shadow: 0 0 0 2px var(--proveedor-amarillo);
+}
+
+.proveedor-asistente h2 {
+    font-size: 19px;
+}
+
+.proveedor-asistente :focus {
+    scroll-margin-top: 95px;
+}
+
+.proveedor-asistente .form-label {
+    font-size: inherit;
+}
+
+.proveedor-parada,
+.proveedor-dia,
+.proveedor-foto {
+    border: 1px solid var(--proveedor-borde);
+    border-radius: 10px;
+}
+
+.proveedor-parada {
+    background: var(--proveedor-fondo);
+}
+
+.proveedor-dia {
+    padding: 6px 10px;
+}
+
+.proveedor-calendario .flatpickr-day.selected,
+.proveedor-calendario .flatpickr-day.selected:hover,
+.proveedor-calendario .flatpickr-day.selected:focus {
+    border-color: var(--proveedor-amarillo);
+    color: var(--proveedor-azul);
+    background: var(--proveedor-amarillo);
+}
+
+.proveedor-fotos-zona {
+    padding: 22px 14px;
+    border: 2px dashed #cdd1dc;
+    border-radius: 12px;
+    background: var(--proveedor-fondo);
+    color: var(--proveedor-azul);
+    text-align: center;
+}
+
+.proveedor-fotos-zona .form-control {
+    max-width: 360px;
+}
+
+.proveedor-galeria {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
+    gap: 12px;
+}
+
+.proveedor-foto {
+    min-width: 0;
+    overflow: hidden;
+}
+
+.proveedor-foto:has(input:checked) {
+    border-color: var(--proveedor-amarillo);
+}
+
+.proveedor-foto img {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+}
+
 @media (max-width: 1199.98px) {
     .proveedor-sidebar {
         width: 225px;
@@ -377,6 +544,10 @@
 }
 
 @media (max-width: 767.98px) {
+    .proveedor-filtros {
+        grid-template-columns: 1fr;
+    }
+
     .proveedor-sidebar {
         display: none;
     }

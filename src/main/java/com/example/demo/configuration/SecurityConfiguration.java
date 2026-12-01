@@ -3,6 +3,7 @@ package com.example.demo.configuration;
 import com.example.demo.services.UserDetailsServiceImplementation;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -38,6 +39,8 @@ public class SecurityConfiguration {
         httpSecurity
                 .authenticationProvider(authenticationProvider())
                 .authorizeHttpRequests(auth -> auth
+                .requestMatchers(HttpMethod.GET, "/tours/fotos/{id:\\d+}").permitAll()
+                .requestMatchers(HttpMethod.HEAD, "/tours/fotos/{id:\\d+}").permitAll()
                 .requestMatchers("/", "/destinos", "/tours/{id:\\d+}", "/login", "/registro", "/registro/**", "/css/**", "/js/**", "/img/**").permitAll()
                 .requestMatchers("/submit").hasAnyRole("TURISTA", "PROVEEDOR")
                 .requestMatchers("/proveedor/**").hasRole("PROVEEDOR")

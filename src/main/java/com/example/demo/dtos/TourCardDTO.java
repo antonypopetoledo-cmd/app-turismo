@@ -28,6 +28,10 @@ public class TourCardDTO {
     */
 
     private Long id;
+    private String description;
+    private Tour.ApprovalState approvalState;
+    private Boolean visible;
+    private String portraitImageUrl;
 
     public TourCardDTO(Long id, String locationName, String title, BigDecimal price, Integer durationHours) {
         this.id = id;
@@ -37,14 +41,24 @@ public class TourCardDTO {
         this.durationHours = durationHours;
     }
 
-    public static TourCardDTO fromEntity(Tour tour) {
-        return new TourCardDTO(
+    public static TourCardDTO fromEntity(Tour tour, String urlPortada) {
+        TourCardDTO tarjeta = new TourCardDTO(
                 tour.getId(),
                 tour.getLocation().getName(),
                 tour.getTitle(),
                 tour.getTotalPrice(),
                 tour.getDurationHours()
         );
+        tarjeta.portraitImageUrl = urlPortada;
+        return tarjeta;
+    }
+
+    public static TourCardDTO paraPanelProveedor(Tour tour, String urlPortada) {
+        TourCardDTO tarjeta = fromEntity(tour, urlPortada);
+        tarjeta.description = tour.getDescription();
+        tarjeta.approvalState = tour.getApprovalState();
+        tarjeta.visible = tour.getIsVisible();
+        return tarjeta;
     }
 
     public Long getId() {
@@ -106,6 +120,22 @@ public class TourCardDTO {
 
     public void setDurationHours(Integer durationHours) {
         this.durationHours = durationHours;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
+    public Tour.ApprovalState getApprovalState() {
+        return approvalState;
+    }
+
+    public Boolean getVisible() {
+        return visible;
+    }
+
+    public String getPortraitImageUrl() {
+        return portraitImageUrl;
     }
 
     

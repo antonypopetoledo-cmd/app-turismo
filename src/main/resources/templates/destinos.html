@@ -87,8 +87,7 @@
 
                             <article class="tour-card">
 
-                                <!-- Imagen provisional -->
-                                <img src="/img/tour-default.jpg" th:src="@{/img/tour-default.jpg}" alt="Tour turístico" class="tour-card-img">
+                                <img src="/img/tour-default.jpg" th:src="@{${#strings.isEmpty(tour.portraitImageUrl) ? '/img/tour-default.jpg' : tour.portraitImageUrl}}" alt="Tour turístico" class="tour-card-img">
 
                                 <div class="tour-card-body">
 

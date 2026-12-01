@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Crear tour | VaoTrip</title>
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+        <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
+        <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+        <link rel="stylesheet" th:href="@{/css/vendor/flatpickr/flatpickr.min.css}">
+        <link rel="stylesheet" th:href="@{/css/proveedor.css}">
+        <script th:src="@{/js/vendor/flatpickr/flatpickr.min.js}" defer></script>
+        <script th:src="@{/js/vendor/flatpickr/es.js}" defer></script>
+        <script th:src="@{/js/proveedor-crear-tour.js}" defer></script>
+    </head>
+    <body class="proveedor-panel">
+        <div class="proveedor-layout">
+            <div th:replace="~{fragments/sidebar-proveedor :: sidebar-proveedor}"></div>
+            <main class="proveedor-main">
+                <header class="proveedor-topbar">
+                    <a class="proveedor-topbar__brand" th:href="@{/}">VaoTrip</a>
+                    <p class="proveedor-breadcrumb mb-0">Panel del proveedor <i class="bi bi-chevron-right" aria-hidden="true"></i> <a th:href="@{/proveedor/tours}">Gestionar tours</a> <i class="bi bi-chevron-right" aria-hidden="true"></i> <strong>Crear tour</strong></p>
+                    <span class="proveedor-topbar__context">Panel del proveedor</span>
+                </header>
+
+                <section class="proveedor-content" aria-labelledby="titulo-crear-tour">
+                    <div class="proveedor-page-heading flex-wrap">
+                        <div>
+                            <h1 id="titulo-crear-tour">Crear tour</h1>
+                            <p>Cuéntales a los viajeros qué hace especial tu experiencia.</p>
+                        </div>
+                        <a class="btn proveedor-button-outline" th:href="@{/proveedor/tours}">Volver a mis tours</a>
+                    </div>
+
+                    <div class="proveedor-asistente mx-auto">
+                        <noscript><p class="alert alert-warning">Activa JavaScript para usar el formulario.</p></noscript>
+                        <ol class="proveedor-card proveedor-etapas p-3 p-md-4 mb-3" aria-label="Etapas del formulario">
+                            <li th:each="titulo, paso : ${ {'Información general', 'Detalles y condiciones', 'Itinerario', 'Fotografías', 'Disponibilidad y precio'} }">
+                                <button type="button" class="proveedor-etapa" disabled>
+                                    <span class="proveedor-etapa__circulo" aria-hidden="true">
+                                        <span data-numero th:text="${paso.count}"></span>
+                                        <i class="bi bi-check-lg" data-check hidden></i>
+                                    </span>
+                                    <span th:text="${titulo}"></span>
+                                    <span class="visually-hidden" data-completada hidden>(completada)</span>
+                                </button>
+                            </li>
+                        </ol>
+
+                        <form id="formulario-tour" class="proveedor-card p-3 p-md-4" method="post" novalidate hidden
+                              th:action="@{/proveedor/tours/crear}"
+                              th:attr="data-url-geocodificacion=@{/proveedor/tours/geocodificar},data-fecha-minima=${fechaMinima},data-csrf-header=${_csrf.headerName},data-csrf-token=${_csrf.token}">
+                            <section data-etapa aria-labelledby="etapa-general">
+                                <h2 id="etapa-general" tabindex="-1">Información general</h2>
+                                <p class="text-body-secondary">Lo esencial para que los viajeros conozcan tu tour.</p>
+                                <div class="mb-3">
+                                    <label for="titulo-tour" class="form-label">Título del tour</label>
+                                    <input id="titulo-tour" class="form-control" maxlength="500" placeholder="Ej. Tour Centro Histórico de Lima" required>
+                                </div>
+                                <div class="row g-3 mb-3">
+                                    <div class="col-md-7">
+                                        <label for="ubicacion-tour" class="form-label">Ubicación</label>
+                                        <select id="ubicacion-tour" class="form-select" required>
+                                            <option value="">Selecciona una ubicación</option>
+                                            <option th:each="ubicacion : ${ubicaciones}" th:value="${ubicacion.id}"
+                                                    th:text="|${ubicacion.name}, ${ubicacion.region}, ${ubicacion.country}|"></option>
+                                        </select>
+                                        <p th:if="${#lists.isEmpty(ubicaciones)}" class="form-text mb-0">No hay ubicaciones registradas.</p>
+                                    </div>
+                                    <div class="col-md-5">
+                                        <label for="duracion-tour" class="form-label">Duración (horas)</label>
+                                        <input id="duracion-tour" class="form-control" type="number" min="1" max="2147483647" step="1" required>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label for="descripcion-tour" class="form-label">Descripción <span class="text-body-secondary fw-normal">(máximo 500 caracteres)</span></label>
+                                    <textarea id="descripcion-tour" class="form-control" rows="4" maxlength="500" aria-describedby="contador-descripcion" required></textarea>
+                                    <div id="contador-descripcion" class="form-text text-end">0 / 500</div>
+                                </div>
+                            </section>
+
+                            <section data-etapa aria-labelledby="etapa-detalles" hidden>
+                                <h2 id="etapa-detalles" tabindex="-1">Detalles y condiciones</h2>
+                                <p class="text-body-secondary">Ayuda al viajero a prepararse para la experiencia. Agrega al menos un elemento en cada grupo.</p>
+                                <fieldset class="mb-3" data-grupo th:data-campo="${#strings.toLowerCase(grupo)}"
+                                          th:each="grupo : ${ {'Inclusiones', 'Exclusiones', 'Recomendaciones', 'Restricciones'} }">
+                                    <legend class="form-label" th:text="${grupo}"></legend>
+                                    <div data-elementos></div>
+                                    <p class="text-danger small mb-2" data-grupo-vacio role="alert" hidden>Agrega al menos un elemento.</p>
+                                    <button type="button" class="btn proveedor-button-outline" data-agregar-elemento>
+                                        <i class="bi bi-plus-lg" aria-hidden="true"></i> Agregar elemento
+                                    </button>
+                                </fieldset>
+                            </section>
+
+                            <section data-etapa aria-labelledby="etapa-itinerario" hidden>
+                                <h2 id="etapa-itinerario" tabindex="-1">Itinerario</h2>
+                                <p class="text-body-secondary">Define dónde comienza y qué lugares visitarán.</p>
+                                <p id="ayuda-direcciones" class="form-text">Incluye el número, distrito o ciudad. Usa puntos públicos: la dirección se enviará a Nominatim. No introduzcas datos personales ni confidenciales.</p>
+                                <div class="mb-3" id="bloque-direccion-encuentro">
+                                    <label for="direccion-encuentro" class="form-label">Dirección del punto de encuentro</label>
+                                    <div class="input-group">
+                                        <input id="direccion-encuentro" class="form-control" maxlength="255" aria-describedby="ayuda-direcciones estado-direccion" required>
+                                        <button type="button" class="btn proveedor-button-outline" data-verificar>Verificar dirección</button>
+                                    </div>
+                                    <div id="estado-direccion" class="form-text" role="status"></div>
+                                    <div data-coincidencias hidden>
+                                        <label class="form-label mt-2" for="coincidencia-encuentro">Coincidencias del punto de encuentro</label>
+                                        <select class="form-select" id="coincidencia-encuentro"></select>
+                                    </div>
+                                </div>
+                                <div class="form-check mb-3">
+                                    <input class="form-check-input" type="checkbox" id="mismo-punto" aria-controls="bloque-direccion-final" checked>
+                                    <label class="form-check-label" for="mismo-punto">El tour finaliza en el mismo punto de encuentro</label>
+                                </div>
+                                <div class="mb-3" id="bloque-direccion-final" hidden>
+                                    <label class="form-label" for="direccion-final">Dirección de finalización</label>
+                                    <div class="input-group">
+                                        <input class="form-control" id="direccion-final" maxlength="255" aria-describedby="ayuda-direcciones estado-direccion-final" required disabled>
+                                        <button type="button" class="btn proveedor-button-outline" data-verificar>Verificar dirección</button>
+                                    </div>
+                                    <div id="estado-direccion-final" class="form-text" role="status"></div>
+                                    <div data-coincidencias hidden>
+                                        <label class="form-label mt-2" for="coincidencia-final">Coincidencias del punto de finalización</label>
+                                        <select class="form-select" id="coincidencia-final"></select>
+                                    </div>
+                                </div>
+                                <p class="form-text">Datos de geocodificación: <a href="https://www.openstreetmap.org/copyright">© colaboradores de OpenStreetMap</a>.</p>
+                                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-4">
+                                    <div>
+                                        <h3 class="form-label mb-0">Paradas del recorrido</h3>
+                                        <p class="form-text mb-0">Ingresa el nombre de cada parada del recorrido (hasta 21 paradas).</p>
+                                    </div>
+                                    <button type="button" class="btn proveedor-button-outline" id="agregar-parada">
+                                        <i class="bi bi-plus-lg" aria-hidden="true"></i> Agregar parada
+                                    </button>
+                                </div>
+                                <div id="paradas"></div>
+                            </section>
+
+                            <section data-etapa aria-labelledby="etapa-fotos" hidden>
+                                <h2 id="etapa-fotos" tabindex="-1">Fotografías</h2>
+                                <p class="text-body-secondary">Agrega imágenes de tu experiencia y elige cuál será la portada.</p>
+                                <div class="proveedor-fotos-zona" id="zona-fotos">
+                                    <i class="bi bi-cloud-arrow-up fs-3 d-block mb-2" aria-hidden="true"></i>
+                                    <label for="seleccionar-fotos" class="form-label">Arrastra tus fotos aquí o selecciónalas</label>
+                                    <input id="seleccionar-fotos" class="form-control mx-auto" type="file" accept="image/jpeg,image/png" multiple aria-describedby="ayuda-fotos">
+                                    <p id="ayuda-fotos" class="form-text mb-0">JPG o PNG · Hasta 5 fotos de 2 MB cada una · Vista previa local</p>
+                                </div>
+                                <p id="estado-fotos" class="form-text" role="status"></p>
+                                <div id="galeria-fotos" class="proveedor-galeria mt-3"></div>
+                            </section>
+
+                            <section data-etapa aria-labelledby="etapa-disponibilidad" hidden>
+                                <h2 id="etapa-disponibilidad" tabindex="-1">Disponibilidad y precio</h2>
+                                <p class="text-body-secondary">Define cuándo se realizará el tour y el precio por persona para esas salidas.</p>
+                                <div class="row g-3 mb-3">
+                                    <div class="col-sm-6">
+                                        <label for="fecha-inicial" class="form-label">Fecha inicial</label>
+                                        <input id="fecha-inicial" class="form-control" placeholder="DD/MM/AAAA" required>
+                                        <div id="fecha-inicial-error" class="invalid-feedback" aria-live="polite"></div>
+                                    </div>
+                                    <div class="col-sm-6">
+                                        <label for="fecha-final" class="form-label">Fecha final</label>
+                                        <input id="fecha-final" class="form-control" placeholder="DD/MM/AAAA" required>
+                                        <div id="fecha-final-error" class="invalid-feedback" aria-live="polite"></div>
+                                    </div>
+                                </div>
+                                <fieldset class="mb-3" id="dias-disponibles">
+                                    <legend class="form-label">Días disponibles de la semana</legend>
+                                    <div class="d-flex flex-wrap gap-2">
+                                        <label class="proveedor-dia" th:each="dia, estado : ${ {'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'} }">
+                                            <input class="form-check-input mt-0" type="checkbox" th:value="${estado.count}">
+                                            <span th:text="${dia}"></span>
+                                        </label>
+                                    </div>
+                                </fieldset>
+                                <div class="row g-3 mb-3">
+                                    <div class="col-sm-6 col-xl-3">
+                                        <label for="hora-salida" class="form-label">Hora de salida</label>
+                                        <input id="hora-salida" class="form-control" type="time" required>
+                                    </div>
+                                    <div class="col-sm-6 col-xl-3">
+                                        <label for="idioma-salida" class="form-label">Idioma</label>
+                                        <input id="idioma-salida" class="form-control" maxlength="255" list="idiomas-sugeridos" required>
+                                        <datalist id="idiomas-sugeridos"><option value="Español"></option><option value="Inglés"></option></datalist>
+                                    </div>
+                                    <div class="col-sm-6 col-xl-3">
+                                        <label for="cupos-salida" class="form-label">Cupos por salida</label>
+                                        <input id="cupos-salida" class="form-control" type="number" min="0" max="20" step="1" required>
+                                    </div>
+                                    <div class="col-sm-6 col-xl-3">
+                                        <label for="precio-persona" class="form-label">Precio por persona</label>
+                                        <div class="input-group">
+                                            <span class="input-group-text" id="moneda-persona">USD</span>
+                                            <input id="precio-persona" class="form-control" type="number" min="0" step="0.01" aria-describedby="moneda-persona" required>
+                                        </div>
+                                    </div>
+                                </div>
+                                <p class="alert alert-light border small mb-0">El rango admite hasta 366 días a partir de hoy. Se generarán salidas solo para los días seleccionados.</p>
+                            </section>
+
+                            <div class="d-flex justify-content-between gap-2 border-top pt-3 mt-4">
+                                <button type="button" class="btn proveedor-button-outline" id="etapa-anterior" disabled><i class="bi bi-arrow-left" aria-hidden="true"></i> Anterior</button>
+                                <button type="button" class="btn proveedor-button-primary" id="etapa-siguiente">Siguiente <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
+                                <button type="submit" class="btn proveedor-button-primary" id="publicar-tour" hidden>Publicar tour <i class="bi bi-check2" aria-hidden="true"></i></button>
+                            </div>
+                            <div class="mb-0 mt-3 fw-semibold" id="estado-formulario" role="status" tabindex="-1" hidden></div>
+                        </form>
+                    </div>
+                </section>
+            </main>
+        </div>
+
+        <template id="plantilla-elemento">
+            <div class="input-group mb-2">
+                <input class="form-control" placeholder="Escribe un elemento" maxlength="255" required>
+                <button type="button" class="btn proveedor-button-outline text-danger" aria-label="Eliminar elemento" data-eliminar>
+                    <i class="bi bi-trash" aria-hidden="true"></i>
+                </button>
+            </div>
+        </template>
+
+        <template id="plantilla-parada">
+            <fieldset class="proveedor-parada mt-3 p-3">
+                <legend class="form-label" data-posicion></legend>
+                <div class="d-flex justify-content-end mb-3" data-controles></div>
+                <div class="row g-3">
+                    <label class="col-md-6">Nombre de la parada
+                        <input class="form-control mt-1" maxlength="255" required>
+                    </label>
+                </div>
+            </fieldset>
+        </template>
+
+        <template id="plantilla-foto">
+            <div class="proveedor-foto">
+                <img alt="">
+                <div class="p-2">
+                    <p class="text-truncate mb-2" data-nombre-foto></p>
+                    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+                        <label class="text-nowrap"><input class="form-check-input" type="radio" name="portada"> Portada</label>
+                        <div data-controles></div>
+                    </div>
+                </div>
+            </div>
+        </template>
+
+        <template id="plantilla-orden">
+            <div class="btn-group btn-group-sm" role="group" aria-label="Ordenar o eliminar">
+                <button type="button" class="btn proveedor-button-outline" data-mover="anterior" aria-label="Mover antes" title="Mover antes"><i class="bi bi-arrow-up" aria-hidden="true"></i></button>
+                <button type="button" class="btn proveedor-button-outline" data-mover="siguiente" aria-label="Mover después" title="Mover después"><i class="bi bi-arrow-down" aria-hidden="true"></i></button>
+                <button type="button" class="btn proveedor-button-outline text-danger" data-eliminar aria-label="Eliminar" title="Eliminar"><i class="bi bi-trash" aria-hidden="true"></i></button>
+            </div>
+        </template>
+    </body>
+</html>

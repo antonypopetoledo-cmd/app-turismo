@@ -11,6 +11,7 @@
         <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
         <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
         <link rel="stylesheet" th:href="@{/css/proveedor.css}" href="/css/proveedor.css">
+        <script th:src="@{/js/proveedor-tours.js}" defer></script>
     </head>
     <body class="proveedor-panel">
         <div class="proveedor-layout">
@@ -29,71 +30,98 @@
                             <h1 id="titulo-gestion-tours">Gestionar tours</h1>
                             <p>Administra tus experiencias y mantén tu oferta al día.</p>
                         </div>
-                        <button class="btn proveedor-button-primary" type="button" disabled>
+                        <a class="btn proveedor-button-primary" th:href="@{/proveedor/tours/crear}">
                             <i class="bi bi-plus-lg" aria-hidden="true"></i>
                             Crear tour
-                        </button>
+                        </a>
                     </div>
+
+                    <p class="alert alert-success" role="status" th:if="${tourPublicado}" th:text="${tourPublicado}"></p>
 
                     <div class="row g-3 proveedor-stats" aria-label="Resumen de tours">
                         <div class="col-6 col-xl-3">
                             <article class="proveedor-card proveedor-stat">
-                                <div><span class="proveedor-stat__label">Cantidad de tours</span><strong>1</strong></div>
+                                <div><span class="proveedor-stat__label">Cantidad de tours</span><strong th:text="${resumen.totalTours}">0</strong></div>
                                 <i class="bi bi-compass proveedor-stat__icon" aria-hidden="true"></i>
                             </article>
                         </div>
                         <div class="col-6 col-xl-3">
                             <article class="proveedor-card proveedor-stat">
-                                <div><span class="proveedor-stat__label">Aprobados</span><strong>1</strong></div>
+                                <div><span class="proveedor-stat__label">Aprobados</span><strong th:text="${resumen.toursAprobados}">0</strong></div>
                                 <i class="bi bi-check2-circle proveedor-stat__icon" aria-hidden="true"></i>
                             </article>
                         </div>
                         <div class="col-6 col-xl-3">
                             <article class="proveedor-card proveedor-stat">
-                                <div><span class="proveedor-stat__label">Pendientes</span><strong>0</strong></div>
+                                <div><span class="proveedor-stat__label">Pendientes</span><strong th:text="${resumen.toursPendientes}">0</strong></div>
                                 <i class="bi bi-hourglass-split proveedor-stat__icon" aria-hidden="true"></i>
                             </article>
                         </div>
                         <div class="col-6 col-xl-3">
                             <article class="proveedor-card proveedor-stat">
-                                <div><span class="proveedor-stat__label">Reservas recibidas</span><strong>8</strong></div>
+                                <div><span class="proveedor-stat__label">Reservas recibidas</span><strong th:text="${resumen.reservasRecibidas}">0</strong></div>
                                 <i class="bi bi-ticket-perforated proveedor-stat__icon" aria-hidden="true"></i>
                             </article>
                         </div>
                     </div>
 
-                    <article class="proveedor-card proveedor-tour">
-                        <img class="proveedor-tour__image"
-                             th:src="@{/img/lima.jpg}" src="/img/lima.jpg"
-                             alt="Vista del Centro Histórico de Lima">
-                        <div class="proveedor-tour__body">
-                            <div class="proveedor-tour__heading">
-                                <div>
-                                    <h2>Tour Centro Histórico de Lima</h2>
-                                    <div class="proveedor-tour__meta">
-                                        <span><i class="bi bi-geo-alt" aria-hidden="true"></i> Lima, Perú</span>
-                                        <span><i class="bi bi-clock" aria-hidden="true"></i> 4 horas</span>
-                                        <span><i class="bi bi-people" aria-hidden="true"></i> Hasta 12 personas</span>
+                    <div class="proveedor-filtros" th:if="${!#lists.isEmpty(resumen.tours)}">
+                        <label class="visually-hidden" for="buscar-tour">Buscar tours</label>
+                        <input class="form-control" id="buscar-tour" type="search" placeholder="Buscar por título o ubicación">
+                        <label class="visually-hidden" for="filtro-estado">Filtrar por estado</label>
+                        <select class="form-select" id="filtro-estado">
+                            <option value="">Todos los estados</option>
+                            <option value="APROBADO">Aprobado</option>
+                            <option value="PENDIENTE">Pendiente</option>
+                            <option value="DESAPROBADO">Desaprobado</option>
+                        </select>
+                    </div>
+
+                    <div id="lista-tours-proveedor">
+                        <article class="proveedor-card proveedor-tour" th:each="tour : ${resumen.tours}"
+                                 th:data-estado="${tour.approvalState}"
+                                 th:data-texto="${#strings.toLowerCase(tour.title + ' ' + tour.locationName)}">
+                            <img class="proveedor-tour__image"
+                                 th:src="@{${#strings.isEmpty(tour.portraitImageUrl) ? '/img/tour-default.jpg' : tour.portraitImageUrl}}"
+                                 src="/img/tour-default.jpg" th:alt="|Fotografía de ${tour.title}|">
+                            <div class="proveedor-tour__body">
+                                <div class="proveedor-tour__heading">
+                                    <div>
+                                        <h2 th:text="${tour.title}">Título del tour</h2>
+                                        <div class="proveedor-tour__meta">
+                                            <span><i class="bi bi-geo-alt" aria-hidden="true"></i> <span th:text="${tour.locationName}">Ubicación</span></span>
+                                            <span><i class="bi bi-clock" aria-hidden="true"></i> <span th:text="|${tour.durationHours} horas|">Duración</span></span>
+                                            <span><i class="bi bi-eye" aria-hidden="true"></i> <span th:text="${tour.visible} ? 'Visible' : 'Oculto'">Visibilidad</span></span>
+                                        </div>
+                                    </div>
+                                    <span class="proveedor-status"
+                                          th:classappend="${tour.approvalState.name() == 'PENDIENTE'} ? ' proveedor-status--pendiente' : (${tour.approvalState.name() == 'DESAPROBADO'} ? ' proveedor-status--rechazado' : '')"
+                                          th:text="${tour.approvalState}">Estado</span>
+                                </div>
+
+                                <p class="proveedor-tour__description" th:text="${tour.description}">Descripción del tour</p>
+
+                                <div class="proveedor-tour__footer">
+                                    <div class="proveedor-tour__price"><strong>USD <span th:text="${tour.price}">0</span></strong><span>/ persona</span></div>
+                                    <div class="proveedor-tour__actions">
+                                        <button class="btn proveedor-button-outline" type="button" disabled>Editar</button>
+                                        <button class="btn proveedor-button-outline" type="button" disabled>Gestionar disponibilidad</button>
+                                        <button class="btn proveedor-button-primary" type="button" disabled>Ver reservas</button>
                                     </div>
                                 </div>
-                                <span class="proveedor-status">APROBADO</span>
                             </div>
+                        </article>
+                    </div>
 
-                            <p class="proveedor-tour__description">
-                                Descubre la historia y la arquitectura de Lima en un recorrido a pie por sus plazas,
-                                balcones coloniales y rincones llenos de vida.
-                            </p>
-
-                            <div class="proveedor-tour__footer">
-                                <div class="proveedor-tour__price"><strong>USD 85</strong><span>/ persona</span></div>
-                                <div class="proveedor-tour__actions">
-                                    <button class="btn proveedor-button-outline" type="button" disabled>Editar</button>
-                                    <button class="btn proveedor-button-outline" type="button" disabled>Gestionar disponibilidad</button>
-                                    <button class="btn proveedor-button-primary" type="button" disabled>Ver reservas</button>
-                                </div>
-                            </div>
-                        </div>
-                    </article>
+                    <div class="proveedor-card proveedor-vacio" th:if="${#lists.isEmpty(resumen.tours)}">
+                        <p>Aún no tienes tours registrados.</p>
+                        <a class="btn proveedor-button-primary" th:href="@{/proveedor/tours/crear}">
+                            <i class="bi bi-plus-lg" aria-hidden="true"></i> Crear mi primer tour
+                        </a>
+                    </div>
+                    <p class="proveedor-card proveedor-vacio" id="sin-resultados" hidden>
+                        No hay tours que coincidan con la búsqueda.
+                    </p>
                 </section>
             </main>
         </div>
