@@ -1,4 +1,5 @@
 const formulario = document.querySelector('#formulario-tour');
+const editando = formulario.dataset.edicion === 'true';
 const etapas = [...formulario.querySelectorAll('[data-etapa]')];
 const indicadores = document.querySelectorAll('.proveedor-etapa');
 const anterior = document.querySelector('#etapa-anterior');
@@ -44,8 +45,8 @@ function crearCalendario(campo, opciones = {}) {
     return { calendario, visible, error };
 }
 
-const calendarioInicial = crearCalendario(fechaInicial);
-const calendarioFinal = crearCalendario(fechaFinal, {
+const calendarioInicial = editando ? null : crearCalendario(fechaInicial);
+const calendarioFinal = editando ? null : crearCalendario(fechaFinal, {
     disable: [fecha => fechaInicial.value !== '' &&
         calendarioInicial.calendario.formatDate(fecha, 'Y-m-d') < fechaInicial.value],
     onOpen: (_fechas, _valor, instancia) => instancia.redraw()
@@ -60,8 +61,8 @@ function actualizarNavegacion() {
 }
 
 function mostrarEtapa(indice) {
-    calendarioInicial.calendario.close();
-    calendarioFinal.calendario.close();
+    calendarioInicial?.calendario.close();
+    calendarioFinal?.calendario.close();
     etapaActual = indice;
     ultimaEtapaVisitada = Math.max(ultimaEtapaVisitada, indice);
     etapas.forEach((etapa, posicion) => {
@@ -90,6 +91,7 @@ function mostrarErrorFecha({ visible, error }, mensaje) {
 }
 
 function actualizarDisponibilidad() {
+    if (editando) return;
     if (fechaInicial.closest('[data-etapa]').classList.contains('was-validated')) {
         mostrarErrorFecha(calendarioInicial, fechaInicial.value ? '' : 'Selecciona la fecha inicial.');
         let errorFinal = '';
@@ -182,10 +184,11 @@ for (const grupo of formulario.querySelectorAll('[data-grupo]')) {
     const agregar = grupo.querySelector('[data-agregar-elemento]');
     const titulo = grupo.querySelector('legend').textContent;
 
-    function agregarElemento() {
+    function agregarElemento(valor = '') {
         if (elementos.childElementCount >= 50) return;
         const elemento = crearDesde('plantilla-elemento');
         const campo = elemento.querySelector('input');
+        campo.value = valor;
         campo.setAttribute('aria-label', `Elemento de ${titulo.toLowerCase()}`);
         elemento.querySelector('[data-eliminar]').addEventListener('click', () => {
             elemento.remove();
@@ -199,7 +202,9 @@ for (const grupo of formulario.querySelectorAll('[data-grupo]')) {
         return campo;
     }
 
-    agregarElemento();
+    const guardados = grupo.querySelector('[data-elementos-guardados]')?.content.children;
+    if (guardados?.length) [...guardados].forEach(elemento => agregarElemento(elemento.textContent));
+    else agregarElemento();
     agregar.addEventListener('click', () => agregarElemento()?.focus());
 }
 
@@ -209,9 +214,11 @@ const finalizacion = crearVerificador('bloque-direccion-final');
 
 function crearVerificador(id) {
     const bloque = document.getElementById(id);
+    const campo = bloque.querySelector('input');
     const punto = {
         bloque,
-        campo: bloque.querySelector('input'),
+        campo,
+        direccionGuardada: editando ? campo.defaultValue.trim() : null,
         boton: bloque.querySelector('[data-verificar]'),
         estado: bloque.querySelector('[role="status"]'),
         opciones: bloque.querySelector('[data-coincidencias]'),
@@ -229,7 +236,7 @@ function reiniciarVerificacion(punto) {
     punto.consulta = null;
     punto.verificado = null;
     punto.boton.disabled = punto.campo.disabled;
-    punto.estado.textContent = '';
+    punto.estado.textContent = conservarDireccion(punto) && !punto.campo.disabled ? 'Se conservará la dirección registrada.' : '';
     punto.opciones.hidden = true;
     punto.selector.replaceChildren();
     punto.selector.onchange = null;
@@ -237,7 +244,13 @@ function reiniciarVerificacion(punto) {
 }
 
 function obtenerVerificado(punto) {
-    return punto.verificado?.direccion === punto.campo.value.trim() ? punto.verificado : null;
+    const direccion = punto.campo.value.trim();
+    if (punto.verificado?.direccion === direccion) return punto.verificado;
+    return conservarDireccion(punto) ? { direccion, referencia: null } : null;
+}
+
+function conservarDireccion(punto) {
+    return punto.direccionGuardada && punto.campo.value.trim() === punto.direccionGuardada;
 }
 
 function validarVerificacion(punto) {
@@ -366,7 +379,13 @@ function actualizarParadas() {
 
 agregarParada.addEventListener('click', () => {
     if (paradas.childElementCount >= maximoParadas) return;
+    crearParada().querySelector('input').focus();
+});
+
+function crearParada(nombre = '', id) {
     const parada = crearDesde('plantilla-parada');
+    if (id) parada.dataset.id = id;
+    parada.querySelector('input').value = nombre;
     agregarControles(parada, paradas, () => {
         parada.remove();
         actualizarParadas();
@@ -374,8 +393,8 @@ agregarParada.addEventListener('click', () => {
     });
     paradas.append(parada);
     actualizarParadas();
-    parada.querySelector('input').focus();
-});
+    return parada;
+}
 
 const zonaFotos = document.querySelector('#zona-fotos');
 const seleccionarFotos = document.querySelector('#seleccionar-fotos');
@@ -386,20 +405,20 @@ const maximoFotos = 5;
 const maximoBytesFoto = 2 * 1024 * 1024;
 const archivosPorTarjeta = new WeakMap();
 
-function agregarFoto(archivo) {
+function crearTarjetaFoto({ archivo, id, nombre, url, esPortada }) {
     const foto = crearDesde('plantilla-foto');
-    archivosPorTarjeta.set(foto, archivo);
+    if (archivo) archivosPorTarjeta.set(foto, archivo);
+    if (id) foto.dataset.id = id;
     const imagen = foto.querySelector('img');
-    const url = URL.createObjectURL(archivo);
-    const nombre = foto.querySelector('[data-nombre-foto]');
-    nombre.textContent = archivo.name;
-    nombre.title = archivo.name;
+    const etiqueta = foto.querySelector('[data-nombre-foto]');
+    etiqueta.textContent = nombre;
+    etiqueta.title = nombre;
     const portada = foto.querySelector('input');
-    portada.setAttribute('aria-label', `Usar ${archivo.name} como portada`);
+    portada.setAttribute('aria-label', `Usar ${nombre} como portada`);
 
     function quitarFoto() {
         const eraPortada = portada.checked;
-        URL.revokeObjectURL(url);
+        if (archivo) URL.revokeObjectURL(url);
         foto.remove();
         if (eraPortada && galeria.firstElementChild) {
             galeria.firstElementChild.querySelector('input').checked = true;
@@ -414,12 +433,13 @@ function agregarFoto(archivo) {
     });
     imagen.addEventListener('error', () => {
         if (!foto.isConnected) return;
-        quitarFoto();
-        estadoFotos.textContent = `No se pudo previsualizar ${archivo.name}.`;
+        if (archivo) quitarFoto();
+        else imagen.alt = 'Vista previa no disponible';
+        estadoFotos.textContent = `No se pudo previsualizar ${nombre}.`;
     });
     imagen.src = url;
     galeria.append(foto);
-    if (galeria.childElementCount === 1) portada.checked = true;
+    if (esPortada || galeria.childElementCount === 1) portada.checked = true;
 }
 
 function agregarFotos(archivos) {
@@ -434,7 +454,7 @@ function agregarFotos(archivos) {
         } else if (galeria.childElementCount >= maximoFotos) {
             avisos.add(`Puedes seleccionar como máximo ${maximoFotos} imágenes.`);
         } else {
-            agregarFoto(archivo);
+            crearTarjetaFoto({ archivo, nombre: archivo.name, url: URL.createObjectURL(archivo) });
         }
     }
     actualizarOrden(galeria);
@@ -471,18 +491,34 @@ function crearCarga() {
         encuentro: obtenerVerificado(encuentro), mismoPunto: mismoPunto.checked,
         finalizacion: mismoPunto.checked ? null : obtenerVerificado(finalizacion),
         paradas: [...paradas.querySelectorAll('input')].map(campo => campo.value.trim()),
-        indicePortada: fotos.length ? fotos.findIndex(foto => foto.querySelector('input').checked) : null,
+        indicePortada: fotos.length ? fotos.findIndex(foto => foto.querySelector('input').checked) : null
+    };
+    if (!editando) Object.assign(datos, {
         fechaInicial: fechaInicial.value, fechaFinal: fechaFinal.value,
         dias: dias.filter(dia => dia.checked).map(dia => diasIso[Number(dia.value) - 1]),
         hora: valor('hora-salida'), idioma: valor('idioma-salida'), cupos: Number(valor('cupos-salida')),
         precio: valor('precio-persona')
-    };
+    });
+    if (editando) {
+        const precio = document.getElementById('precio-persona');
+        if (!precio.readOnly && precio.value !== precio.defaultValue) datos.precio = precio.value;
+    }
     for (const grupo of gruposPublicacion) {
         datos[grupo.dataset.campo] = [...grupo.querySelectorAll('input')].map(campo => campo.value.trim());
     }
     const carga = new FormData();
     carga.append('tour', new Blob([JSON.stringify(datos)], { type: 'application/json' }));
-    fotos.forEach(foto => carga.append('fotos', archivosPorTarjeta.get(foto)));
+    if (editando) {
+        const cambios = {
+            paradas: [...paradas.children].map(parada => parada.dataset.id ?? null),
+            fotos: fotos.map(foto => foto.dataset.id ?? null)
+        };
+        carga.append('cambios', new Blob([JSON.stringify(cambios)], { type: 'application/json' }));
+    }
+    for (const foto of fotos) {
+        const archivo = archivosPorTarjeta.get(foto);
+        if (archivo) carga.append('fotos', archivo);
+    }
     return carga;
 }
 
@@ -517,7 +553,7 @@ async function enviarPublicacion(evento) {
     publicar.disabled = true;
     estadoFormulario.classList.remove('text-danger');
     estadoFormulario.hidden = false;
-    estadoFormulario.textContent = 'Publicando tour…';
+    estadoFormulario.textContent = editando ? 'Guardando cambios…' : 'Publicando tour…';
     try {
         const respuesta = await fetch(formulario.action, {
             method: 'POST',
@@ -525,26 +561,39 @@ async function enviarPublicacion(evento) {
             body: crearCarga()
         });
         const destino = respuesta.headers.get('Location');
-        if (respuesta.status === 201 && destino) {
+        if (respuesta.ok && destino) {
             window.location.assign(destino);
             return;
         }
         if (respuesta.redirected || [401, 403].includes(respuesta.status)) {
-            mostrarErroresPublicacion([{ campo: 'formulario', mensaje: 'La sesión ya no permite publicar. Inicia sesión de nuevo antes de reintentar.' }]);
+            mostrarErroresPublicacion([{ campo: 'formulario', mensaje: 'La sesión ya no permite guardar. Inicia sesión de nuevo antes de reintentar.' }]);
             return;
         }
         const contenido = await respuesta.json().catch(() => null);
-        if (contenido?.errores?.length) mostrarErroresPublicacion(contenido.errores);
+        if (respuesta.status === 404 && editando) {
+            mostrarErroresPublicacion([{ campo: 'formulario', mensaje: 'El tour no está disponible para edición.' }]);
+        } else if (contenido?.errores?.length) mostrarErroresPublicacion(contenido.errores);
         else if (respuesta.status === 413) {
             mostrarErroresPublicacion([{ campo: 'fotos', mensaje: 'Revisa que cada imagen pese como máximo 2 MB.' }]);
-        } else throw new Error('No se pudo confirmar la publicación. Revisa Mis tours antes de reintentar.');
+        } else throw new Error('No se pudo confirmar el guardado');
     } catch {
-        mostrarErroresPublicacion([{ campo: 'formulario', mensaje: 'No se pudo confirmar la publicación. Revisa Mis tours antes de reintentar.' }]);
+        mostrarErroresPublicacion([{ campo: 'formulario', mensaje: 'No se pudo confirmar el guardado. Revisa Mis tours antes de reintentar.' }]);
     } finally {
         publicando = false;
         publicar.disabled = false;
     }
 }
 
+if (editando) {
+    reiniciarVerificacion(encuentro);
+    for (const parada of document.getElementById('paradas-guardadas').content.children) {
+        crearParada(parada.textContent, parada.dataset.id);
+    }
+    for (const foto of document.getElementById('fotos-guardadas').content.children) {
+        crearTarjetaFoto({ id: foto.dataset.id, nombre: foto.textContent, url: foto.dataset.url,
+            esPortada: foto.dataset.portada === 'true' });
+    }
+    actualizarOrden(galeria);
+}
 actualizarNavegacion();
 formulario.hidden = false;

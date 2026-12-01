@@ -24,13 +24,15 @@ public record RegisterTourDTO(
         @Valid Punto finalizacion,
         @NotNull @Size(max = 21) List<@NotBlank @Size(max = 255) String> paradas,
         @PositiveOrZero Integer indicePortada,
-        @NotNull LocalDate fechaInicial,
-        @NotNull LocalDate fechaFinal,
-        @NotEmpty Set<@NotNull DayOfWeek> dias,
-        @NotNull LocalTime hora,
-        @NotBlank @Size(max = 255) String idioma,
-        @NotNull @Min(0) @Max(20) Integer cupos,
-        @NotNull @DecimalMin("0") @Digits(integer = 36, fraction = 2) BigDecimal precio) {
+        @NotNull(groups = Alta.class) LocalDate fechaInicial,
+        @NotNull(groups = Alta.class) LocalDate fechaFinal,
+        @NotEmpty(groups = Alta.class) Set<@NotNull(groups = Alta.class) DayOfWeek> dias,
+        @NotNull(groups = Alta.class) LocalTime hora,
+        @NotBlank(groups = Alta.class) @Size(max = 255, groups = Alta.class) String idioma,
+        @NotNull(groups = Alta.class) @Min(value = 0, groups = Alta.class) @Max(value = 20, groups = Alta.class) Integer cupos,
+        @NotNull(groups = Alta.class) @DecimalMin("0") @Digits(integer = 36, fraction = 2) BigDecimal precio) {
 
-    public record Punto(@NotBlank @Size(max = 255) String direccion, @NotNull UUID referencia) {}
+    public interface Alta {}
+
+    public record Punto(@NotBlank @Size(max = 255) String direccion, UUID referencia) {}
 }

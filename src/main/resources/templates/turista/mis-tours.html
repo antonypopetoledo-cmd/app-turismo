@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Mis tours - VaoTrip</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet"
+          integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Volkhov:wght@700&display=swap"
+          rel="stylesheet">
+    <link rel="stylesheet" th:href="@{/css/index.css}">
+    <link rel="stylesheet" th:href="@{/css/mis-tours.css}">
+</head>
+<body>
+<header th:replace="~{fragments/navbar :: barra-navegacion}"></header>
+
+<main class="mis-tours">
+    <div class="mis-tours-columnas">
+        <section class="mis-tours-listado" aria-labelledby="mis-tours-titulo">
+            <h1 id="mis-tours-titulo">Mis tours</h1>
+            <nav class="mis-tours-pestanas" aria-label="Listados de reservas">
+                <a th:href="@{/turista/mis-tours}" th:attr="aria-current=${!historial ? 'page' : null}">Próximos tours</a>
+                <a th:href="@{/turista/mis-tours(pestana='historial')}" th:attr="aria-current=${historial ? 'page' : null}">Historial</a>
+            </nav>
+
+            <div class="mis-tours-vacio" th:if="${reservas.isEmpty()}">
+                <h2 th:text="${historial ? 'Tu historial está vacío' : 'No tienes próximos tours'}"></h2>
+                <p th:text="${historial ? 'Aquí encontrarás tus reservas de salidas pasadas, finalizadas o canceladas.' : 'Cuando confirmes una reserva para una próxima salida, aparecerá aquí.'}"></p>
+                <a th:if="${!historial}" th:href="@{/destinos}">Explorar destinos</a>
+            </div>
+
+            <article class="mis-tours-tarjeta" th:each="reserva : ${reservas}"
+                     th:attr="data-latitud=${reserva.ubicable() ? reserva.latitud : null},data-longitud=${reserva.ubicable() ? reserva.longitud : null}"
+                     th:with="fechaSalida=${#temporals.format(reserva.salida, 'd MMMM yyyy, HH:mm', idiomaVista)}">
+                <img class="mis-tours-portada" th:src="@{${reserva.portada ?: '/img/tour-default.jpg'}}"
+                     th:attr="data-respaldo=@{/img/tour-default.jpg}" alt="" loading="lazy" width="112" height="112">
+                <div class="mis-tours-datos">
+                    <span class="mis-tours-estado" th:attr="data-estado=${reserva.estado}"
+                          th:text="${reserva.etiquetaEstado()}"></span>
+                    <h2 class="mis-tours-nombre" th:text="${reserva.tour}"></h2>
+                    <time class="mis-tours-fecha" th:attr="datetime=${reserva.salida}" th:text="${fechaSalida}"></time>
+                    <p class="mis-tours-participantes" th:text="|${reserva.participantes} ${reserva.participantes == 1 ? 'participante' : 'participantes'}|"></p>
+                    <div class="mis-tours-acciones">
+                        <button class="btn btn-sm mis-tours-boton" type="button" data-bs-toggle="modal"
+                                data-bs-target="#mis-tours-reserva">Ver reserva</button>
+                        <button th:if="${reserva.ubicable()}" class="btn btn-sm mis-tours-centrar" type="button"
+                                th:attr="aria-label=|Ver ${reserva.tour} en el mapa|" hidden>Ver en el mapa</button>
+                    </div>
+                </div>
+                <template class="mis-tours-detalle">
+                    <dl class="mis-tours-detalle-datos">
+                        <dt>Número de reserva</dt><dd th:text="|#${reserva.id}|"></dd>
+                        <dt>Fecha de reserva</dt><dd th:text="${#temporals.format(reserva.fechaReserva, 'd MMMM yyyy, HH:mm', idiomaVista)}"></dd>
+                        <dt>Tour</dt><dd th:text="${reserva.tour}"></dd>
+                        <dt>Salida</dt><dd th:text="${fechaSalida}"></dd>
+                        <dt>Participantes</dt><dd th:text="${reserva.participantes}"></dd>
+                        <dt>Estado</dt><dd th:text="${reserva.etiquetaEstado()}"></dd>
+                        <dt>Idioma</dt><dd th:text="${reserva.idioma}"></dd>
+                        <dt>Precio por persona</dt><dd th:text="|S/ ${#numbers.formatDecimal(reserva.precioUnitario, 1, 'POINT', 2, 'COMMA')}|"></dd>
+                        <dt>Precio total</dt><dd th:text="|S/ ${#numbers.formatDecimal(reserva.precioTotal, 1, 'POINT', 2, 'COMMA')}|"></dd>
+                        <dt>Punto de encuentro</dt><dd th:text="${reserva.puntoEncuentro}"></dd>
+                    </dl>
+                </template>
+            </article>
+        </section>
+
+        <section class="mis-tours-panel-mapa" aria-label="Puntos de encuentro">
+            <div class="mis-tours-mapa" id="mis-tours-mapa" aria-label="Mapa de puntos de encuentro"></div>
+            <p class="mis-tours-aviso-mapa" role="status">El mapa no está disponible. Puedes seguir consultando tus reservas.</p>
+        </section>
+    </div>
+</main>
+
+<div class="modal fade" id="mis-tours-reserva" tabindex="-1" aria-labelledby="mis-tours-reserva-titulo" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content rounded-4">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" id="mis-tours-reserva-titulo">Detalle de la reserva</h2>
+                <button class="btn-close" type="button" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body"></div>
+        </div>
+    </div>
+</div>
+
+<script defer src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"
+        integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI" crossorigin="anonymous"></script>
+<script defer th:src="@{/js/mis-tours.js}"></script>
+</body>
+</html>

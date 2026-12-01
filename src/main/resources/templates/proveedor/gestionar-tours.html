@@ -104,7 +104,7 @@
                                 <div class="proveedor-tour__footer">
                                     <div class="proveedor-tour__price"><strong>USD <span th:text="${tour.price}">0</span></strong><span>/ persona</span></div>
                                     <div class="proveedor-tour__actions">
-                                        <button class="btn proveedor-button-outline" type="button" disabled>Editar</button>
+                                        <a class="btn proveedor-button-outline" th:href="@{/proveedor/tours/editar/{id}(id=${tour.id})}">Editar</a>
                                         <button class="btn proveedor-button-outline" type="button" disabled>Gestionar disponibilidad</button>
                                         <button class="btn proveedor-button-primary" type="button" disabled>Ver reservas</button>
                                     </div>

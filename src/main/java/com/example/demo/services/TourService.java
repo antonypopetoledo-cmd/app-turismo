@@ -1,9 +1,12 @@
 package com.example.demo.services;
 
 import com.example.demo.dtos.FotoTourDTO;
+import com.example.demo.dtos.CambiosEdicionTourDTO;
 import com.example.demo.dtos.RegisterTourDTO;
 import com.example.demo.dtos.ResumenToursProveedorDTO;
 import com.example.demo.dtos.TourCardDTO;
+import com.example.demo.dtos.TourParaEdicionDTO;
+import com.example.demo.dtos.TourParaEdicionDTO.ResumenPrecios;
 import com.example.demo.models.Supplier;
 import com.example.demo.models.Tour;
 import com.example.demo.models.TourDeparture;
@@ -15,7 +18,9 @@ import com.example.demo.repositories.TourRepository;
 import com.example.demo.repositories.TourDepartureRepository;
 import com.example.demo.repositories.TourStopRepository;
 import com.example.demo.services.GeocodificacionService.Coincidencia;
+import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.List;
@@ -66,8 +71,6 @@ public class TourService {
     public void publicarTour(String correoProveedor, RegisterTourDTO datos, List<MultipartFile> fotos) {
         Supplier proveedor = supplierRepo.findByUserEmail(correoProveedor)
                 .orElseThrow(() -> new PublicacionTourInvalida("formulario", "Proveedor no encontrado.", HttpStatus.FORBIDDEN));
-        var ubicacion = locationRepo.findById(datos.ubicacionId())
-                .orElseThrow(() -> new PublicacionTourInvalida("ubicacionId", "Selecciona una ubicación registrada."));
         LocalDate hoy = LocalDate.now();
         List<LocalDate> fechas = generarFechas(datos, hoy);
         Coincidencia encuentro = verificarPunto(correoProveedor, datos.encuentro(), "encuentro");
@@ -75,7 +78,68 @@ public class TourService {
 
         Tour tour = new Tour();
         tour.setSupplier(proveedor);
-        tour.setLocation(ubicacion);
+        aplicarDatos(tour, datos, encuentro, fin);
+        tour.setIsVisible(true);
+        tour.setCreationDate(hoy);
+        tour.setTotalPrice(datos.precio());
+        tourRepo.save(tour);
+
+        for (int indice = 0; indice < datos.paradas().size(); indice++) {
+            guardarParada(new TourStop(), tour, datos.paradas().get(indice), indice);
+        }
+        salidas.saveAll(fechas.stream().map(fecha -> crearSalida(tour, fecha, datos)).toList());
+        guardarFotos(() -> almacenamientoFotos.guardarParaTourNuevo(tour, fotos, datos.indicePortada()));
+    }
+
+    @Transactional(readOnly = true)
+    public TourParaEdicionDTO cargarEdicion(Long id, String correoProveedor) {
+        Tour tour = buscarTourPropio(id, correoProveedor);
+        inicializarDatosFormulario(tour);
+        boolean mismoPunto = tour.getMeetingPointAddress().equals(tour.getFinishPointAddress())
+                && tour.getMeetingPointLatitud().compareTo(tour.getFinishPointLatitud()) == 0
+                && tour.getMeetingPointLongitud().compareTo(tour.getFinishPointLongitud()) == 0;
+        var precios = new ResumenPrecios(salidas.countByTour_Id(id),
+                salidas.contarConPrecioEditable(id, LocalDateTime.now()), salidas.contarConReserva(id));
+        return new TourParaEdicionDTO(tour, paradas.findByTour_IdOrderByDisplayOrderAscIdAsc(id),
+                almacenamientoFotos.listarMetadatos(List.of(id)), precios, mismoPunto);
+    }
+
+    @Transactional
+    public void editarTour(Long id, String correoProveedor, RegisterTourDTO datos,
+                           CambiosEdicionTourDTO cambios, List<MultipartFile> fotos) {
+        // La edición y la reserva bloquean primero el tour y después sus salidas.
+        Tour tour = tourRepo.buscarPropioParaActualizar(id, correoProveedor)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Tour no encontrado"));
+        var encuentroActual = new Coincidencia(tour.getMeetingPointAddress(), tour.getMeetingPointLatitud(), tour.getMeetingPointLongitud());
+        var finActual = new Coincidencia(tour.getFinishPointAddress(), tour.getFinishPointLatitud(), tour.getFinishPointLongitud());
+        Coincidencia encuentro = resolverPuntoEditado(correoProveedor, datos.encuentro(), "encuentro", encuentroActual);
+        Coincidencia fin = datos.mismoPunto() ? encuentro
+                : resolverPuntoEditado(correoProveedor, datos.finalizacion(), "finalizacion", finActual);
+        aplicarDatos(tour, datos, encuentro, fin);
+        actualizarPrecio(tour, datos.precio());
+        editarParadas(tour, datos.paradas(), cambios.paradas());
+        guardarFotos(() -> almacenamientoFotos.actualizarGaleria(tour, cambios.fotos(), fotos, datos.indicePortada()));
+    }
+
+    private void actualizarPrecio(Tour tour, BigDecimal precio) {
+        if (precio == null || tour.getTotalPrice().compareTo(precio) == 0) return;
+        int actualizadas = salidas.actualizarPrecioSinReservas(tour.getId(), LocalDateTime.now(), precio);
+        if (actualizadas == 0 && salidas.countByTour_Id(tour.getId()) > 0) {
+            throw new PublicacionTourInvalida("precio",
+                    "No quedan salidas futuras sin reservas. Restablece el precio para guardar los demás cambios.",
+                    HttpStatus.CONFLICT);
+        }
+        tour.setTotalPrice(precio);
+    }
+
+    private Tour buscarTourPropio(Long id, String correoProveedor) {
+        return tourRepo.findByIdAndSupplier_User_Email(id, correoProveedor)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Tour no encontrado"));
+    }
+
+    private void aplicarDatos(Tour tour, RegisterTourDTO datos, Coincidencia encuentro, Coincidencia fin) {
+        tour.setLocation(locationRepo.findById(datos.ubicacionId())
+                .orElseThrow(() -> new PublicacionTourInvalida("ubicacionId", "Selecciona una ubicación registrada.")));
         tour.setTitle(datos.titulo().strip());
         tour.setDescription(datos.descripcion().strip());
         tour.setDurationHours(datos.duracionHoras());
@@ -90,15 +154,11 @@ public class TourService {
         tour.setFinishPointLatitud(fin.latitud());
         tour.setFinishPointLongitud(fin.longitud());
         tour.setApprovalState(Tour.ApprovalState.APROBADO);
-        tour.setIsVisible(true);
-        tour.setCreationDate(hoy);
-        tour.setTotalPrice(datos.precio());
-        tourRepo.save(tour);
+    }
 
-        guardarParadas(tour, datos.paradas());
-        salidas.saveAll(fechas.stream().map(fecha -> crearSalida(tour, fecha, datos)).toList());
+    private void guardarFotos(Runnable operacion) {
         try {
-            almacenamientoFotos.guardarParaTourNuevo(tour, fotos, datos.indicePortada());
+            operacion.run();
         } catch (ResponseStatusException error) {
             HttpStatus estado = HttpStatus.valueOf(error.getStatusCode().value());
             throw new PublicacionTourInvalida("fotos", error.getReason(), estado);
@@ -110,7 +170,7 @@ public class TourService {
     }
 
     private Coincidencia verificarPunto(String proveedor, RegisterTourDTO.Punto punto, String campo) {
-        if (punto == null) {
+        if (punto == null || punto.referencia() == null) {
             throw new PublicacionTourInvalida(campo, "Selecciona y verifica la dirección.");
         }
         Coincidencia coincidencia = referencias.resolver(proveedor, punto.direccion(), punto.referencia())
@@ -121,6 +181,14 @@ public class TourService {
             throw new PublicacionTourInvalida(campo, "No se puede guardar esa coincidencia. Selecciona otra dirección.");
         }
         return coincidencia;
+    }
+
+    private Coincidencia resolverPuntoEditado(String proveedor, RegisterTourDTO.Punto punto, String campo,
+                                              Coincidencia guardado) {
+        if (punto != null && punto.referencia() == null && guardado.direccion().strip().equals(punto.direccion().strip())) {
+            return guardado;
+        }
+        return verificarPunto(proveedor, punto, campo);
     }
 
     static List<LocalDate> generarFechas(RegisterTourDTO datos, LocalDate hoy) {
@@ -143,14 +211,29 @@ public class TourService {
         return fechas;
     }
 
-    private void guardarParadas(Tour tour, List<String> nombres) {
-        for (int indice = 0; indice < nombres.size(); indice++) {
-            TourStop parada = new TourStop();
-            parada.setTour(tour);
-            parada.setName(nombres.get(indice).strip());
-            parada.setDisplayOrder(indice);
-            paradas.save(parada);
+    private void editarParadas(Tour tour, List<String> nombres, List<Long> ids) {
+        if (nombres.size() != ids.size()) {
+            throw new PublicacionTourInvalida("paradas", "Los identificadores no coinciden con las paradas enviadas.");
         }
+        Map<Long, TourStop> existentes = new HashMap<>();
+        paradas.findByTour_IdOrderByDisplayOrderAscIdAsc(tour.getId())
+                .forEach(parada -> existentes.put(parada.getId(), parada));
+        for (int indice = 0; indice < nombres.size(); indice++) {
+            Long id = ids.get(indice);
+            TourStop parada = id == null ? new TourStop() : existentes.remove(id);
+            if (parada == null) {
+                throw new PublicacionTourInvalida("paradas", "Hay paradas que no pertenecen al tour o están repetidas.");
+            }
+            guardarParada(parada, tour, nombres.get(indice), indice);
+        }
+        paradas.deleteAll(existentes.values());
+    }
+
+    private void guardarParada(TourStop parada, Tour tour, String nombre, int indice) {
+        parada.setTour(tour);
+        parada.setName(nombre.strip());
+        parada.setDisplayOrder(indice);
+        paradas.save(parada);
     }
 
     private TourDeparture crearSalida(Tour tour, LocalDate fecha, RegisterTourDTO datos) {
@@ -216,13 +299,17 @@ public class TourService {
 
         // Las colecciones son LAZY: se cargan aquí, dentro de la transacción
         Hibernate.initialize(tour.getSupplier());
+        inicializarDatosFormulario(tour);
+        return tour;
+    }
+
+    private void inicializarDatosFormulario(Tour tour) {
         Hibernate.initialize(tour.getLocation());
         Hibernate.initialize(tour.getInclusions());
         Hibernate.initialize(tour.getExclusions());
         Hibernate.initialize(tour.getRecommendations());
         Hibernate.initialize(tour.getRestrictions());
 
-        return tour;
     }
     
     /*

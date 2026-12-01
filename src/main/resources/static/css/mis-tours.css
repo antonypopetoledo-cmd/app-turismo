@@ -1,0 +1,173 @@
+.mis-tours {
+    --mis-tours-azul: #181e4b;
+    --mis-tours-amarillo: #f1a501;
+    --mis-tours-gris: #565c6d;
+    --mis-tours-borde: #e8e9ef;
+    border-top: 1px solid var(--mis-tours-borde);
+}
+
+.mis-tours-columnas {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    align-items: start;
+    gap: clamp(1.25rem, 3vw, 3rem);
+    max-width: 1560px;
+    margin-inline: auto;
+    padding: clamp(1.25rem, 3vw, 3rem);
+}
+
+.mis-tours h1 {
+    margin-bottom: 1.25rem;
+    color: var(--mis-tours-azul);
+    font-size: clamp(1.65rem, 3vw, 2.25rem);
+    font-weight: 700;
+}
+
+.mis-tours-pestanas {
+    display: flex;
+    gap: 1.25rem;
+    margin-bottom: 1.25rem;
+    border-bottom: 1px solid var(--mis-tours-borde);
+}
+
+.mis-tours-pestanas a {
+    padding: .55rem .15rem;
+    border-bottom: 3px solid transparent;
+    color: var(--mis-tours-gris);
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.mis-tours-pestanas a:hover,
+.mis-tours-pestanas a[aria-current="page"] {
+    border-bottom-color: var(--mis-tours-amarillo);
+    color: var(--mis-tours-azul);
+}
+
+.mis-tours-tarjeta,
+.mis-tours-vacio {
+    padding: 1rem;
+    border: 1px solid var(--mis-tours-borde);
+    border-radius: 1.15rem;
+    box-shadow: 0 8px 24px rgba(24, 30, 75, .07);
+}
+
+.mis-tours-tarjeta {
+    display: grid;
+    grid-template-columns: clamp(4.25rem, 8vw, 7rem) minmax(0, 1fr);
+    align-items: start;
+    gap: .9rem;
+    margin-bottom: 1rem;
+    overflow-wrap: anywhere;
+}
+
+.mis-tours-tarjeta.seleccionada {
+    border-color: var(--mis-tours-amarillo);
+}
+
+.mis-tours-portada {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+    object-fit: cover;
+    border-radius: .8rem;
+}
+
+.mis-tours-nombre,
+.mis-tours-vacio h2 {
+    margin: .35rem 0 .25rem;
+    color: var(--mis-tours-azul);
+    font-size: 1.1rem;
+    font-weight: 700;
+}
+
+.mis-tours-fecha,
+.mis-tours-participantes,
+.mis-tours-vacio p {
+    color: var(--mis-tours-gris);
+    font-size: .9rem;
+}
+
+.mis-tours-participantes { margin-bottom: .7rem; }
+
+.mis-tours-estado {
+    display: inline-block;
+    padding: .18rem .55rem;
+    border-radius: 999px;
+    background: #eef0f8;
+    color: var(--mis-tours-azul);
+    font-size: .75rem;
+    font-weight: 700;
+}
+
+.mis-tours-estado[data-estado="CONFIRMADA"] { background: #fff2cd; }
+.mis-tours-estado[data-estado="CANCELADA"] { background: #fbe9e8; color: #8c2924; }
+
+.mis-tours-acciones { display: flex; flex-wrap: wrap; gap: .35rem; }
+
+.mis-tours-boton,
+.mis-tours-centrar {
+    border-radius: .55rem;
+    color: var(--mis-tours-azul);
+    font-weight: 700;
+}
+
+.mis-tours-boton { border-color: #ece1c5; background: #fff7e5; }
+.mis-tours-boton:hover,
+.mis-tours-centrar:hover { background: var(--mis-tours-amarillo); color: var(--mis-tours-azul); }
+
+.mis-tours-panel-mapa {
+    position: sticky;
+    top: 1rem;
+    isolation: isolate;
+    overflow: hidden;
+    min-height: 14rem;
+    border: 1px solid var(--mis-tours-borde);
+    border-radius: 1.25rem;
+    background: #f5f6f9;
+}
+
+.mis-tours-mapa {
+    display: none;
+    height: clamp(22rem, 72vh, 48rem);
+}
+
+.mis-tours-panel-mapa.mapa-iniciado .mis-tours-mapa { display: block; }
+
+.mis-tours-aviso-mapa {
+    position: absolute;
+    z-index: 1100;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    margin: 0;
+    padding: 1.5rem;
+    background: #f5f6f9;
+    color: var(--mis-tours-gris);
+    text-align: center;
+}
+
+.mis-tours-aviso-mapa[hidden] { display: none; }
+
+.mis-tours-marcador {
+    border: 3px solid #fff;
+    border-radius: 50%;
+    background: var(--mis-tours-azul);
+    box-shadow: 0 0 0 2px var(--mis-tours-amarillo), 0 3px 8px #181e4b60;
+}
+
+.mis-tours-detalle-datos {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: .55rem 1rem;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.mis-tours-detalle-datos dd { margin: 0; }
+
+@media (max-width: 767.98px) {
+    .mis-tours-columnas { grid-template-columns: minmax(0, 1fr); }
+    .mis-tours-panel-mapa { position: relative; top: auto; }
+    .mis-tours-mapa { height: 21rem; }
+}

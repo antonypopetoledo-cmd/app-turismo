@@ -1,12 +1,14 @@
 package com.example.demo.controllers;
 
 import com.example.demo.dtos.RegisterTourDTO;
+import com.example.demo.dtos.CambiosEdicionTourDTO;
 import com.example.demo.repositories.LocationRepository;
 import com.example.demo.services.PublicacionTourInvalida;
 import com.example.demo.services.TourService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import jakarta.validation.groups.Default;
 import java.net.URI;
 import java.time.LocalDate;
 import java.util.List;
@@ -19,9 +21,11 @@ import org.springframework.security.core.Authentication;
 import org.springframework.ui.Model;
 import org.springframework.stereotype.Controller;
 import org.springframework.validation.BindingResult;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.multipart.MultipartFile;
@@ -48,27 +52,63 @@ public class SupplierController {
 
     @GetMapping("/tours/crear")
     public String crearTour(Model modelo) {
-        Sort orden = Sort.by("name", "id");
-        modelo.addAttribute("ubicaciones", ubicaciones.findAll(orden));
-        modelo.addAttribute("fechaMinima", LocalDate.now());
+        cargarOpcionesFormulario(modelo);
         return "proveedor/crear-tour";
     }
 
+    @GetMapping("/tours/editar/{id}")
+    public String editarTour(@PathVariable Long id, Authentication autenticacion, Model modelo) {
+        var edicion = tourService.cargarEdicion(id, autenticacion.getName());
+        var tour = edicion.tour();
+        modelo.addAttribute("edicion", edicion);
+        modelo.addAttribute("detallesGuardados", Map.of("inclusiones", tour.getInclusions(),
+                "exclusiones", tour.getExclusions(), "recomendaciones", tour.getRecommendations(),
+                "restricciones", tour.getRestrictions()));
+        cargarOpcionesFormulario(modelo);
+        return "proveedor/crear-tour";
+    }
+
+    private void cargarOpcionesFormulario(Model modelo) {
+        Sort orden = Sort.by("name", "id");
+        modelo.addAttribute("ubicaciones", ubicaciones.findAll(orden));
+        modelo.addAttribute("fechaMinima", LocalDate.now());
+    }
+
     @PostMapping(path = "/tours/crear", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<?> publicarTour(@Valid @RequestPart("tour") RegisterTourDTO datos, BindingResult validacion,
+    public ResponseEntity<?> publicarTour(@Validated({Default.class, RegisterTourDTO.Alta.class}) @RequestPart("tour") RegisterTourDTO datos, BindingResult validacion,
             @RequestPart(value = "fotos", required = false) List<MultipartFile> fotos,
             Authentication autenticacion, HttpServletRequest solicitud, HttpServletResponse respuesta) {
-        if (validacion.hasErrors()) {
-            var errores = validacion.getFieldErrors().stream()
-                    .map(error -> new ErrorPublicacion(error.getField(), mensajeValidacion(error.getCode())))
-                    .distinct().toList();
-            return ResponseEntity.badRequest().body(Map.of("errores", errores));
-        }
+        if (validacion.hasErrors()) return erroresFormulario(validacion);
         tourService.publicarTour(autenticacion.getName(), datos, fotos == null ? List.of() : fotos);
+        return ResponseEntity.created(confirmar("El tour se publicó correctamente.", solicitud, respuesta)).build();
+    }
+
+    @PostMapping(path = "/tours/editar/{id}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<?> editarTour(@PathVariable Long id,
+            @Valid @RequestPart("tour") RegisterTourDTO datos, BindingResult validacionDatos,
+            @Valid @RequestPart("cambios") CambiosEdicionTourDTO cambios, BindingResult validacionCambios,
+            @RequestPart(value = "fotos", required = false) List<MultipartFile> fotos,
+            Authentication autenticacion, HttpServletRequest solicitud, HttpServletResponse respuesta) {
+        if (validacionDatos.hasErrors() || validacionCambios.hasErrors()) {
+            return erroresFormulario(validacionDatos, validacionCambios);
+        }
+        tourService.editarTour(id, autenticacion.getName(), datos, cambios, fotos == null ? List.of() : fotos);
+        return ResponseEntity.noContent()
+                .location(confirmar("Los cambios del tour se guardaron correctamente.", solicitud, respuesta)).build();
+    }
+
+    private ResponseEntity<?> erroresFormulario(BindingResult... resultados) {
+        var errores = java.util.Arrays.stream(resultados).flatMap(resultado -> resultado.getFieldErrors().stream())
+                .map(error -> new ErrorPublicacion(error.getField(), mensajeValidacion(error.getCode())))
+                .distinct().toList();
+        return ResponseEntity.badRequest().body(Map.of("errores", errores));
+    }
+
+    private URI confirmar(String mensaje, HttpServletRequest solicitud, HttpServletResponse respuesta) {
         String destino = solicitud.getContextPath() + "/proveedor/tours";
-        RequestContextUtils.getOutputFlashMap(solicitud).put("tourPublicado", "El tour se publicó correctamente.");
+        RequestContextUtils.getOutputFlashMap(solicitud).put("tourPublicado", mensaje);
         RequestContextUtils.saveOutputFlashMap(destino, solicitud, respuesta);
-        return ResponseEntity.created(URI.create(destino)).build();
+        return URI.create(destino);
     }
 
     @ExceptionHandler(PublicacionTourInvalida.class)

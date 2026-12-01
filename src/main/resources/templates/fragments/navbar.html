@@ -39,11 +39,11 @@
                                         Favoritos
                                     </button>
                                 </li>
-                                <li>
-                                    <button class="dropdown-item" type="button">
+                                <li sec:authorize="hasRole('TURISTA')">
+                                    <a class="dropdown-item" th:href="@{/turista/mis-tours}">
                                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-7h-4v7H4a1 1 0 0 1-1-1Z" /></svg>
                                         Mis tours
-                                    </button>
+                                    </a>
                                 </li>
                                 <li>
                                     <button class="dropdown-item" type="button">

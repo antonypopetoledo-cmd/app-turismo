@@ -28,6 +28,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
 
 @SpringBootTest(properties = "spring.jpa.hibernate.ddl-auto=none")
@@ -174,6 +175,216 @@ class PublicacionTourPostgresTests {
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errores[0].campo").value("fotos"));
         assertEquals(antes, contarFilas());
         assertEquals(0, jdbc.queryForObject("select count(*) from tours where title = ?", Integer.class, titulo));
+    }
+
+    @Test
+    @Transactional
+    void editaDatosFotosYPrecioSinModificarSalidasReservadasOPasadas() throws Exception {
+        String propietario = correosProveedores().get(0);
+        String titulo = "Edición de prueba " + UUID.randomUUID();
+        byte[] png = AlmacenamientoFotosTourServiceTests.imagen("png", 8, 8);
+        Long id = crearTourDePrueba(propietario, titulo, png);
+        Long binaria = jdbc.queryForObject("select id from tours_images where tour_id = ?", Long.class, id);
+        Long externa = insertarFotoExterna(id, "Foto externa", 1);
+        Long quitar = insertarFotoExterna(id, "Foto a quitar", 2);
+        List<Long> paradas = jdbc.queryForList("select id from tour_stops where tour_id = ? order by display_order", Long.class, id);
+        jdbc.update("update tour_stops set duration = '20 min' where id = ?", paradas.get(1));
+        jdbc.update("insert into tour_stop_activities(tour_stop_id, recomendations) values (?, 'Llevar agua')", paradas.get(1));
+        jdbc.update("insert into tour_stop_activities(tour_stop_id, recomendations) values (?, 'Se quitará')", paradas.get(0));
+        Long salida = jdbc.queryForObject("select min(id) from tours_departures where tour_id = ?", Long.class, id);
+        Long salidaPasada = jdbc.queryForObject("select max(id) from tours_departures where tour_id = ?", Long.class, id);
+        LocalDate ayer = LocalDate.now().minusDays(1);
+        jdbc.update("update tours_departures set date = ?, start_time = ? where id = ?", ayer, ayer.atTime(9, 30), salidaPasada);
+        Long reserva = jdbc.queryForObject("""
+                insert into bookings(tour_departure_id, tourist_id, capacity, unit_price, total_price, booking_date, booking_state)
+                values (?, (select min(id) from tourists), 2, 50.25, 100.50, now(), 'CONFIRMADA') returning id
+                """, Long.class, salida);
+        var salidasAntes = jdbc.queryForList("select * from tours_departures where tour_id = ? order by id", id);
+        var reservaAntes = jdbc.queryForMap("select * from bookings where id = ?", reserva);
+        var tourAntes = jdbc.queryForMap("select * from tours where id = ?", id);
+        jdbc.update("update tours set approval_state = 'PENDIENTE', is_visible = false where id = ?", id);
+        entidades.clear();
+
+        String ruta = rutaEdicion(id);
+        mvc.perform(get(PANEL).with(user(propietario).roles("PROVEEDOR")))
+                .andExpect(content().string(containsString("href=\"" + ruta + "\"")));
+        mvc.perform(get(ruta).with(user(propietario).roles("PROVEEDOR")))
+                .andExpect(status().isOk()).andExpect(content().string(containsString("Guardar cambios")))
+                .andExpect(content().string(containsString("action=\"" + ruta + "\"")))
+                .andExpect(content().string(containsString(titulo)))
+                .andExpect(content().string(containsString("Plaza Mayor, Lima")))
+                .andExpect(content().string(containsString("Guía")))
+                .andExpect(content().string(containsString("Museo")))
+                .andExpect(content().string(containsString("Foto externa")))
+                .andExpect(content().string(containsString("/tours/fotos/" + binaria)))
+                .andExpect(content().string(containsString("El nuevo precio se aplicará a 1 salida futura sin reservas.")))
+                .andExpect(content().string(containsString("Las salidas que ya tienen reservas conservarán su precio.")))
+                .andExpect(content().string(not(containsString("<table"))))
+                .andExpect(content().string(not(containsString("id=\"fecha-inicial\""))));
+
+        UUID referenciaFin = emitir(propietario, CONSULTA_FIN, FIN);
+        String datos = formularioEdicion("Título actualizado", """
+                "mismoPunto": false, "finalizacion": {"direccion":"%s","referencia":"%s"},
+                "indicePortada":1, "precio":"1.25", "cupos":1
+                """.formatted(CONSULTA_FIN, referenciaFin));
+        byte[] nueva = AlmacenamientoFotosTourServiceTests.imagen("png", 9, 9);
+        MockHttpSession sesion = new MockHttpSession();
+        mvc.perform(editar(id, datos, """
+                {"paradas":[%d,null], "fotos":["%d",null,"%d"]}
+                """.formatted(paradas.get(1), externa, binaria)).file(foto("nueva.png", nueva))
+                        .session(sesion).with(user(propietario).roles("PROVEEDOR")).with(csrf().asHeader()))
+                .andExpect(status().isNoContent()).andExpect(header().string("Location", PANEL));
+        entidades.flush();
+
+        var tour = jdbc.queryForMap("select * from tours where id = ?", id);
+        assertEquals("Título actualizado", tour.get("title"));
+        assertEquals("Nueva descripción", tour.get("description"));
+        assertEquals("APROBADO", tour.get("approval_state"));
+        assertEquals(false, tour.get("is_visible"));
+        assertEquals(new BigDecimal("1.25"), tour.get("total_price"));
+        for (String campo : List.of("supplier_id", "creation_date", "meeting_point_address",
+                "meeting_point_latitud", "meeting_point_longitud")) {
+            assertEquals(tourAntes.get(campo), tour.get(campo));
+        }
+        assertEquals(FIN.direccion(), tour.get("finish_point_address"));
+        assertDecimal(FIN.latitud(), tour.get("finish_point_latitud"));
+        assertDecimal(FIN.longitud(), tour.get("finish_point_longitud"));
+        assertEquals("Guía local", jdbc.queryForObject("select inclusions from tours_inclusions where tour_id = ?", String.class, id));
+        var paradasEditadas = jdbc.queryForList("select * from tour_stops where tour_id = ? order by display_order", id);
+        assertEquals(List.of("Museo renovado", "Plaza"), paradasEditadas.stream().map(fila -> fila.get("name")).toList());
+        assertEquals(paradas.get(1), paradasEditadas.get(0).get("id"));
+        assertEquals("20 min", paradasEditadas.get(0).get("duration"));
+        assertEquals("Llevar agua", jdbc.queryForObject("select recomendations from tour_stop_activities where tour_stop_id = ?", String.class, paradas.get(1)));
+        assertEquals(0, jdbc.queryForObject("select count(*) from tour_stop_activities where tour_stop_id = ?", Integer.class, paradas.get(0)));
+        var galeria = jdbc.queryForList("select * from tours_images where tour_id = ? order by display_order", id);
+        assertEquals(3, galeria.size());
+        assertEquals(externa, galeria.get(0).get("id"));
+        assertEquals(true, galeria.get(1).get("is_portrait"));
+        assertArrayEquals(nueva, (byte[]) galeria.get(1).get("image_data"));
+        assertEquals(binaria, galeria.get(2).get("id"));
+        assertArrayEquals(png, (byte[]) galeria.get(2).get("image_data"));
+        assertEquals(0, jdbc.queryForObject("select count(*) from tours_images where id = ?", Integer.class, quitar));
+        for (var fila : salidasAntes) {
+            Object salidaId = fila.get("id");
+            if (!salidaId.equals(salida) && !salidaId.equals(salidaPasada)) fila.put("price", new BigDecimal("1.25"));
+        }
+        assertEquals(salidasAntes, jdbc.queryForList("select * from tours_departures where tour_id = ? order by id", id));
+        assertEquals(reservaAntes, jdbc.queryForMap("select * from bookings where id = ?", reserva));
+        mvc.perform(get(PANEL).session(sesion).with(user(propietario).roles("PROVEEDOR")))
+                .andExpect(content().string(containsString("Los cambios del tour se guardaron correctamente.")));
+    }
+
+    @Test
+    @Transactional
+    void bloqueaElPrecioCuandoTodasLasSalidasEstanReservadas() throws Exception {
+        String propietario = correosProveedores().get(0);
+        String titulo = "Precios protegidos " + UUID.randomUUID();
+        Long id = crearTourDePrueba(propietario, titulo, AlmacenamientoFotosTourServiceTests.imagen("png", 8, 8));
+        jdbc.update("""
+                insert into bookings(tour_departure_id, tourist_id, capacity, unit_price, total_price, booking_date, booking_state)
+                select d.id, (select min(id) from tourists), 1, d.price, d.price, now(), 'CONFIRMADA'
+                from tours_departures d where d.tour_id = ?
+                """, id);
+
+        mvc.perform(get(rutaEdicion(id)).with(user(propietario).roles("PROVEEDOR")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("readonly=\"readonly\"")))
+                .andExpect(content().string(containsString("El precio no se puede cambiar.")));
+        String editado = formularioEdicion("Cambio no permitido", "\"mismoPunto\": true, \"precio\": \"25.00\"");
+        mvc.perform(editar(id, editado, "{\"paradas\":[null,null],\"fotos\":[]}")
+                        .with(user(propietario).roles("PROVEEDOR")).with(csrf()))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.errores[0].campo").value("precio"));
+        assertEquals(new BigDecimal("50.25"), jdbc.queryForObject("select total_price from tours where id = ?", BigDecimal.class, id));
+        assertEquals(0, jdbc.queryForObject("select count(*) from tours_departures where tour_id = ? and price <> 50.25", Integer.class, id));
+    }
+
+    @Test
+    void otroProveedorNoPuedeAbrirNiGuardarLaEdicion() throws Exception {
+        var proveedores = correosProveedores();
+        Long id = idTourPropio(proveedores.get(0));
+        String datos = formularioEdicion("Intento ajeno", "\"mismoPunto\": true");
+        mvc.perform(get(rutaEdicion(id)).with(user(proveedores.get(1)).roles("PROVEEDOR")))
+                .andExpect(status().isNotFound());
+        mvc.perform(editar(id, datos, "{\"paradas\":[null,null],\"fotos\":[]}")
+                        .with(user(proveedores.get(1)).roles("PROVEEDOR")).with(csrf()))
+                .andExpect(status().isNotFound());
+        mvc.perform(editar(id, datos, "{\"paradas\":[null,null],\"fotos\":[]}")
+                        .with(user(proveedores.get(0)).roles("PROVEEDOR")))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void edicionRechazaDireccionNoVerificadaYRevierteCambiosAnteFotoInvalida() throws Exception {
+        String propietario = correosProveedores().get(0);
+        Long id = idTourPropio(propietario);
+        var antes = jdbc.queryForMap("select * from tours where id = ?", id);
+        var conteoAntes = contarFilas();
+        String datos = formularioEdicion("Edición que no se guarda", "\"mismoPunto\": true")
+                .replace(ENCUENTRO.direccion(), (String) antes.get("meeting_point_address"));
+
+        mvc.perform(editar(id, datos.replace((String) antes.get("meeting_point_address"), "Otra dirección"),
+                        "{\"paradas\":[null,null],\"fotos\":[]}")
+                        .with(user(propietario).roles("PROVEEDOR")).with(csrf()))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errores[0].campo").value("encuentro"));
+        mvc.perform(editar(id, datos, "{\"paradas\":[null,null],\"fotos\":[null]}")
+                        .file(foto("corrupta.png", new byte[]{1, 2, 3}))
+                        .with(user(propietario).roles("PROVEEDOR")).with(csrf()))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errores[0].campo").value("fotos"));
+        assertEquals(antes, jdbc.queryForMap("select * from tours where id = ?", id));
+        assertEquals(conteoAntes, contarFilas());
+    }
+
+    @Test
+    @Transactional
+    void rechazaUnaFotoDeOtroTourAunqueElTourEditadoSeaPropio() throws Exception {
+        var proveedores = correosProveedores();
+        byte[] png = AlmacenamientoFotosTourServiceTests.imagen("png", 8, 8);
+        Long id = crearTourDePrueba(proveedores.get(0), "Galería de prueba " + UUID.randomUUID(), png);
+        Long otroTour = crearTourDePrueba(proveedores.get(1), "Galería ajena " + UUID.randomUUID(), png);
+        Long fotoAjena = jdbc.queryForObject("select id from tours_images where tour_id = ?", Long.class, otroTour);
+        mvc.perform(editar(id, formularioEdicion("No guardado", "\"mismoPunto\": true"),
+                        "{\"paradas\":[null,null],\"fotos\":[%d]}".formatted(fotoAjena))
+                        .with(user(proveedores.get(0)).roles("PROVEEDOR")).with(csrf()))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errores[0].campo").value("fotos"));
+    }
+
+    private Long crearTourDePrueba(String propietario, String titulo, byte[] png) throws Exception {
+        UUID referencia = emitir(propietario, CONSULTA_ENCUENTRO, ENCUENTRO);
+        mvc.perform(multipart(ALTA).file(tour(formulario(titulo, proximoLunes(), referencia)))
+                        .file(foto("portada.png", png)).with(user(propietario).roles("PROVEEDOR")).with(csrf()))
+                .andExpect(status().isCreated());
+        entidades.flush();
+        return jdbc.queryForObject("select id from tours where title = ?", Long.class, titulo);
+    }
+
+    private Long insertarFotoExterna(Long tourId, String nombre, int orden) {
+        return jdbc.queryForObject("""
+                insert into tours_images(tour_id, name, url, display_order, is_portrait)
+                values (?, ?, 'https://example.org/tour.jpg', ?, false) returning id
+                """, Long.class, tourId, nombre, orden);
+    }
+
+    private Long idTourPropio(String correo) {
+        return jdbc.queryForObject("""
+                select min(t.id) from tours t join suppliers s on s.id = t.supplier_id join users u on u.id = s.user_id
+                where u.email = ?
+                """, Long.class, correo);
+    }
+
+    private String rutaEdicion(Long id) { return "/proveedor/tours/editar/" + id; }
+
+    private MockMultipartHttpServletRequestBuilder editar(Long id, String datos, String cambios) {
+        return multipart(rutaEdicion(id)).file(tour(datos)).file(new MockMultipartFile("cambios", "blob",
+                "application/json", cambios.getBytes(StandardCharsets.UTF_8)));
+    }
+
+    private String formularioEdicion(String titulo, String adicionales) {
+        return """
+                {"titulo":"%s","descripcion":"Nueva descripción","ubicacionId":%d,"duracionHoras":4,
+                 "inclusiones":["Guía local"],"exclusiones":["Bebidas"],"recomendaciones":["Protector solar"],
+                 "restricciones":["No mascotas"],"paradas":["Museo renovado","Plaza"],
+                 "encuentro":{"direccion":"%s"}, %s}
+                """.formatted(titulo, ubicacion(), ENCUENTRO.direccion(), adicionales);
     }
 
     private java.util.Map<String, Object> contarFilas() {

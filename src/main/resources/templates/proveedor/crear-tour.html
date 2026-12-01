@@ -3,7 +3,7 @@
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Crear tour | VaoTrip</title>
+        <title th:text="${edicion != null ? 'Editar tour | VaoTrip' : 'Crear tour | VaoTrip'}">Crear tour | VaoTrip</title>
         <link rel="preconnect" href="https://fonts.googleapis.com">
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
         <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -21,14 +21,14 @@
             <main class="proveedor-main">
                 <header class="proveedor-topbar">
                     <a class="proveedor-topbar__brand" th:href="@{/}">VaoTrip</a>
-                    <p class="proveedor-breadcrumb mb-0">Panel del proveedor <i class="bi bi-chevron-right" aria-hidden="true"></i> <a th:href="@{/proveedor/tours}">Gestionar tours</a> <i class="bi bi-chevron-right" aria-hidden="true"></i> <strong>Crear tour</strong></p>
+                    <p class="proveedor-breadcrumb mb-0">Panel del proveedor <i class="bi bi-chevron-right" aria-hidden="true"></i> <a th:href="@{/proveedor/tours}">Gestionar tours</a> <i class="bi bi-chevron-right" aria-hidden="true"></i> <strong th:text="${edicion != null ? 'Editar tour' : 'Crear tour'}">Crear tour</strong></p>
                     <span class="proveedor-topbar__context">Panel del proveedor</span>
                 </header>
 
                 <section class="proveedor-content" aria-labelledby="titulo-crear-tour">
                     <div class="proveedor-page-heading flex-wrap">
                         <div>
-                            <h1 id="titulo-crear-tour">Crear tour</h1>
+                            <h1 id="titulo-crear-tour" th:text="${edicion != null ? 'Editar tour' : 'Crear tour'}">Crear tour</h1>
                             <p>Cuéntales a los viajeros qué hace especial tu experiencia.</p>
                         </div>
                         <a class="btn proveedor-button-outline" th:href="@{/proveedor/tours}">Volver a mis tours</a>
@@ -50,14 +50,14 @@
                         </ol>
 
                         <form id="formulario-tour" class="proveedor-card p-3 p-md-4" method="post" novalidate hidden
-                              th:action="@{/proveedor/tours/crear}"
-                              th:attr="data-url-geocodificacion=@{/proveedor/tours/geocodificar},data-fecha-minima=${fechaMinima},data-csrf-header=${_csrf.headerName},data-csrf-token=${_csrf.token}">
+                              th:action="${edicion != null} ? @{/proveedor/tours/editar/{id}(id=${edicion.tour.id})} : @{/proveedor/tours/crear}"
+                              th:attr="data-edicion=${edicion != null},data-url-geocodificacion=@{/proveedor/tours/geocodificar},data-fecha-minima=${fechaMinima},data-csrf-header=${_csrf.headerName},data-csrf-token=${_csrf.token}">
                             <section data-etapa aria-labelledby="etapa-general">
                                 <h2 id="etapa-general" tabindex="-1">Información general</h2>
                                 <p class="text-body-secondary">Lo esencial para que los viajeros conozcan tu tour.</p>
                                 <div class="mb-3">
                                     <label for="titulo-tour" class="form-label">Título del tour</label>
-                                    <input id="titulo-tour" class="form-control" maxlength="500" placeholder="Ej. Tour Centro Histórico de Lima" required>
+                                    <input id="titulo-tour" class="form-control" maxlength="500" placeholder="Ej. Tour Centro Histórico de Lima" th:value="${edicion?.tour?.title}" required>
                                 </div>
                                 <div class="row g-3 mb-3">
                                     <div class="col-md-7">
@@ -65,18 +65,19 @@
                                         <select id="ubicacion-tour" class="form-select" required>
                                             <option value="">Selecciona una ubicación</option>
                                             <option th:each="ubicacion : ${ubicaciones}" th:value="${ubicacion.id}"
+                                                    th:selected="${edicion != null and edicion.tour.location.id == ubicacion.id}"
                                                     th:text="|${ubicacion.name}, ${ubicacion.region}, ${ubicacion.country}|"></option>
                                         </select>
                                         <p th:if="${#lists.isEmpty(ubicaciones)}" class="form-text mb-0">No hay ubicaciones registradas.</p>
                                     </div>
                                     <div class="col-md-5">
                                         <label for="duracion-tour" class="form-label">Duración (horas)</label>
-                                        <input id="duracion-tour" class="form-control" type="number" min="1" max="2147483647" step="1" required>
+                                        <input id="duracion-tour" class="form-control" type="number" min="1" max="2147483647" step="1" th:value="${edicion?.tour?.durationHours}" required>
                                     </div>
                                 </div>
                                 <div>
                                     <label for="descripcion-tour" class="form-label">Descripción <span class="text-body-secondary fw-normal">(máximo 500 caracteres)</span></label>
-                                    <textarea id="descripcion-tour" class="form-control" rows="4" maxlength="500" aria-describedby="contador-descripcion" required></textarea>
+                                    <textarea id="descripcion-tour" class="form-control" rows="4" maxlength="500" aria-describedby="contador-descripcion" th:text="${edicion?.tour?.description}" required></textarea>
                                     <div id="contador-descripcion" class="form-text text-end">0 / 500</div>
                                 </div>
                             </section>
@@ -88,6 +89,9 @@
                                           th:each="grupo : ${ {'Inclusiones', 'Exclusiones', 'Recomendaciones', 'Restricciones'} }">
                                     <legend class="form-label" th:text="${grupo}"></legend>
                                     <div data-elementos></div>
+                                    <template data-elementos-guardados th:if="${edicion != null}">
+                                        <span th:each="elemento : ${detallesGuardados[#strings.toLowerCase(grupo)]}" th:text="${elemento}"></span>
+                                    </template>
                                     <p class="text-danger small mb-2" data-grupo-vacio role="alert" hidden>Agrega al menos un elemento.</p>
                                     <button type="button" class="btn proveedor-button-outline" data-agregar-elemento>
                                         <i class="bi bi-plus-lg" aria-hidden="true"></i> Agregar elemento
@@ -102,7 +106,7 @@
                                 <div class="mb-3" id="bloque-direccion-encuentro">
                                     <label for="direccion-encuentro" class="form-label">Dirección del punto de encuentro</label>
                                     <div class="input-group">
-                                        <input id="direccion-encuentro" class="form-control" maxlength="255" aria-describedby="ayuda-direcciones estado-direccion" required>
+                                        <input id="direccion-encuentro" class="form-control" maxlength="255" aria-describedby="ayuda-direcciones estado-direccion" th:value="${edicion?.tour?.meetingPointAddress}" required>
                                         <button type="button" class="btn proveedor-button-outline" data-verificar>Verificar dirección</button>
                                     </div>
                                     <div id="estado-direccion" class="form-text" role="status"></div>
@@ -112,13 +116,13 @@
                                     </div>
                                 </div>
                                 <div class="form-check mb-3">
-                                    <input class="form-check-input" type="checkbox" id="mismo-punto" aria-controls="bloque-direccion-final" checked>
+                                    <input class="form-check-input" type="checkbox" id="mismo-punto" aria-controls="bloque-direccion-final" th:checked="${edicion == null or edicion.mismoPunto}">
                                     <label class="form-check-label" for="mismo-punto">El tour finaliza en el mismo punto de encuentro</label>
                                 </div>
                                 <div class="mb-3" id="bloque-direccion-final" hidden>
                                     <label class="form-label" for="direccion-final">Dirección de finalización</label>
                                     <div class="input-group">
-                                        <input class="form-control" id="direccion-final" maxlength="255" aria-describedby="ayuda-direcciones estado-direccion-final" required disabled>
+                                        <input class="form-control" id="direccion-final" maxlength="255" aria-describedby="ayuda-direcciones estado-direccion-final" th:value="${edicion?.tour?.finishPointAddress}" required disabled>
                                         <button type="button" class="btn proveedor-button-outline" data-verificar>Verificar dirección</button>
                                     </div>
                                     <div id="estado-direccion-final" class="form-text" role="status"></div>
@@ -138,6 +142,9 @@
                                     </button>
                                 </div>
                                 <div id="paradas"></div>
+                                <template id="paradas-guardadas" th:if="${edicion != null}">
+                                    <span th:each="parada : ${edicion.paradas}" th:data-id="${parada.id}" th:text="${parada.name}"></span>
+                                </template>
                             </section>
 
                             <section data-etapa aria-labelledby="etapa-fotos" hidden>
@@ -151,10 +158,34 @@
                                 </div>
                                 <p id="estado-fotos" class="form-text" role="status"></p>
                                 <div id="galeria-fotos" class="proveedor-galeria mt-3"></div>
+                                <template id="fotos-guardadas" th:if="${edicion != null}">
+                                    <span th:each="foto : ${edicion.fotos}" th:text="${foto.name}"
+                                          th:attr="data-id=${foto.id},data-url=@{${foto.getUrl()}},data-portada=${foto.portada == true}"></span>
+                                </template>
                             </section>
 
                             <section data-etapa aria-labelledby="etapa-disponibilidad" hidden>
                                 <h2 id="etapa-disponibilidad" tabindex="-1">Disponibilidad y precio</h2>
+                                <div th:if="${edicion != null}" th:with="precios=${edicion.precios}">
+                                    <div class="col-sm-6 col-lg-4 mb-3">
+                                        <label for="precio-persona" class="form-label">Precio por persona</label>
+                                        <div class="input-group">
+                                            <span class="input-group-text">USD</span>
+                                            <input id="precio-persona" class="form-control" type="number" min="0" step="0.01"
+                                                   th:value="${edicion.tour.totalPrice.toPlainString()}"
+                                                   th:readonly="${!precios.permiteCambiarPrecio()}" aria-describedby="alcance-precio" required>
+                                        </div>
+                                    </div>
+                                    <p id="alcance-precio" class="text-body-secondary mb-2"
+                                       th:text="${precios.totalSalidas == 0 ? 'Este tour todavía no tiene salidas registradas.' :
+                                           (precios.salidasEditables == 0 ? 'No hay salidas futuras sin reservas. El precio no se puede cambiar.' :
+                                           (precios.salidasEditables == 1 ? 'El nuevo precio se aplicará a 1 salida futura sin reservas.' :
+                                           'El nuevo precio se aplicará a ' + precios.salidasEditables + ' salidas futuras sin reservas.'))}"></p>
+                                    <p class="alert alert-warning mb-0" th:if="${precios.salidasConReserva > 0}">
+                                        Las salidas que ya tienen reservas conservarán su precio. No se modificará ninguna reserva.
+                                    </p>
+                                </div>
+                                <th:block th:unless="${edicion != null}">
                                 <p class="text-body-secondary">Define cuándo se realizará el tour y el precio por persona para esas salidas.</p>
                                 <div class="row g-3 mb-3">
                                     <div class="col-sm-6">
@@ -200,12 +231,13 @@
                                     </div>
                                 </div>
                                 <p class="alert alert-light border small mb-0">El rango admite hasta 366 días a partir de hoy. Se generarán salidas solo para los días seleccionados.</p>
+                                </th:block>
                             </section>
 
                             <div class="d-flex justify-content-between gap-2 border-top pt-3 mt-4">
                                 <button type="button" class="btn proveedor-button-outline" id="etapa-anterior" disabled><i class="bi bi-arrow-left" aria-hidden="true"></i> Anterior</button>
                                 <button type="button" class="btn proveedor-button-primary" id="etapa-siguiente">Siguiente <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
-                                <button type="submit" class="btn proveedor-button-primary" id="publicar-tour" hidden>Publicar tour <i class="bi bi-check2" aria-hidden="true"></i></button>
+                                <button type="submit" class="btn proveedor-button-primary" id="publicar-tour" hidden><span th:text="${edicion != null ? 'Guardar cambios' : 'Publicar tour'}">Publicar tour</span> <i class="bi bi-check2" aria-hidden="true"></i></button>
                             </div>
                             <div class="mb-0 mt-3 fw-semibold" id="estado-formulario" role="status" tabindex="-1" hidden></div>
                         </form>

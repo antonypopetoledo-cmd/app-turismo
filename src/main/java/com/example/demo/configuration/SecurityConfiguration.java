@@ -41,6 +41,9 @@ public class SecurityConfiguration {
                 .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.GET, "/tours/fotos/{id:\\d+}").permitAll()
                 .requestMatchers(HttpMethod.HEAD, "/tours/fotos/{id:\\d+}").permitAll()
+                .requestMatchers(HttpMethod.GET, "/tours/{id:\\d+}/salidas").permitAll()
+                .requestMatchers(HttpMethod.POST, "/tours/{id:\\d+}/reservas").hasRole("TURISTA")
+                .requestMatchers("/turista/mis-tours").hasRole("TURISTA")
                 .requestMatchers("/", "/destinos", "/tours/{id:\\d+}", "/login", "/registro", "/registro/**", "/css/**", "/js/**", "/img/**").permitAll()
                 .requestMatchers("/submit").hasAnyRole("TURISTA", "PROVEEDOR")
                 .requestMatchers("/proveedor/**").hasRole("PROVEEDOR")

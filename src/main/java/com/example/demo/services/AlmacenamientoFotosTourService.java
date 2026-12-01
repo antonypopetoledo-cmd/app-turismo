@@ -9,8 +9,11 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
+import java.util.stream.Collectors;
 import javax.imageio.ImageIO;
 import javax.imageio.stream.MemoryCacheImageInputStream;
 import org.springframework.http.HttpStatus;
@@ -45,9 +48,7 @@ public class AlmacenamientoFotosTourService {
     @Transactional(propagation = Propagation.MANDATORY)
     public void guardarParaTourNuevo(Tour tour, List<MultipartFile> archivos, Integer indicePortada) {
         if (archivos.size() > MAXIMO_FOTOS) throw invalida("Se admiten como máximo 5 fotografías por tour.");
-        if (indicePortada != null && (indicePortada < 0 || indicePortada >= archivos.size())) {
-            throw invalida("La portada debe ser una de las fotografías seleccionadas.");
-        }
+        int portada = resolverPortada(indicePortada, archivos.size());
         if (archivos.isEmpty()) return;
         if (tour.getId() == null || fotos.existsByTour_Id(tour.getId())) {
             throw new IllegalStateException("Se requiere un tour recién insertado y sin fotografías.");
@@ -55,10 +56,44 @@ public class AlmacenamientoFotosTourService {
 
         List<TourImage> fotografias = new ArrayList<>(archivos.size());
         for (int indice = 0; indice < archivos.size(); indice++) {
-            fotografias.add(preparar(tour, archivos.get(indice), indice,
-                    indice == (indicePortada == null ? 0 : indicePortada)));
+            fotografias.add(preparar(tour, archivos.get(indice), indice, indice == portada));
         }
         fotos.saveAll(fotografias);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void actualizarGaleria(Tour tour, List<Long> orden, List<MultipartFile> archivos, Integer indicePortada) {
+        Long tourId = tour.getId();
+        var existentes = listarMetadatos(List.of(tourId)).stream().map(FotoTourDTO::id).collect(Collectors.toSet());
+        var conservadas = new HashSet<Long>();
+        for (Long id : orden) {
+            if (id != null && (!existentes.contains(id) || !conservadas.add(id))) {
+                throw invalida("Hay fotografías que no pertenecen al tour o están repetidas.");
+            }
+        }
+        if (orden.stream().filter(Objects::isNull).count() != archivos.size()) {
+            throw invalida("Las fotos nuevas no coinciden con la galería enviada.");
+        }
+        if (orden.size() > MAXIMO_FOTOS && !archivos.isEmpty()) {
+            throw invalida("Para agregar fotos, deja un máximo de 5 fotografías en la galería.");
+        }
+        int portada = resolverPortada(indicePortada, orden.size());
+        var nuevas = new ArrayList<TourImage>();
+        for (int indice = 0; indice < orden.size(); indice++) {
+            Long id = orden.get(indice);
+            if (id == null) nuevas.add(preparar(tour, archivos.get(nuevas.size()), indice, indice == portada));
+            else fotos.actualizarOrden(tourId, id, indice, indice == portada);
+        }
+        existentes.removeAll(conservadas);
+        if (!existentes.isEmpty()) fotos.eliminarSeleccion(tourId, existentes);
+        fotos.saveAll(nuevas);
+    }
+
+    private int resolverPortada(Integer indice, int cantidad) {
+        if (indice != null && (indice < 0 || indice >= cantidad)) {
+            throw invalida("La portada debe ser una de las fotografías seleccionadas.");
+        }
+        return indice == null ? 0 : indice;
     }
 
     private TourImage preparar(Tour tour, MultipartFile archivo, int orden, boolean portada) {

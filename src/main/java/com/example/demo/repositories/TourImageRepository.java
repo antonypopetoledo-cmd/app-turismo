@@ -7,6 +7,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -29,6 +30,15 @@ public interface TourImageRepository extends JpaRepository<TourImage, Long> {
             @Param("aprobado") Tour.ApprovalState aprobado, @Param("correoPropietario") String correoPropietario);
 
     boolean existsByTour_Id(Long tourId);
+
+    @Modifying
+    @Query("update TourImage f set f.displayOrder = :orden, f.isPortrait = :portada where f.tour.id = :tourId and f.id = :id")
+    void actualizarOrden(@Param("tourId") Long tourId, @Param("id") Long id,
+                         @Param("orden") int orden, @Param("portada") boolean portada);
+
+    @Modifying
+    @Query("delete from TourImage f where f.tour.id = :tourId and f.id in :ids")
+    void eliminarSeleccion(@Param("tourId") Long tourId, @Param("ids") Collection<Long> ids);
 
     interface Contenido {
         byte[] getDatos();
